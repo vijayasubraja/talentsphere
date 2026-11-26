@@ -21,6 +21,7 @@ PAGE_KEYWORDS: dict[str, list[str]] = {
     "Skills & Goals": ["skills", "goals", "competencies", "ratings", "assessments", "quiz", "targets", "upskilling"],
     "Resume Builder": ["resume", "builder", "cv", "pdf", "export", "draft", "education", "experience", "certifications"],
     "Career Development": ["career", "development", "trajectory", "benchmarks", "pathway", "milestones", "gap", "growth"],
+    "Target Role Selection": ["target", "role", "career", "department", "selection", "goals", "onboarding"],
 }
 
 
@@ -37,12 +38,16 @@ class NavItem(str):
             return True
         if (clean_s in ("Profile", "Employee Profile", "My Profile")) and (clean_o in ("Profile", "Employee Profile", "My Profile")):
             return True
+        if (clean_s in ("Target Role Selection", "Target Role")) and (clean_o in ("Target Role Selection", "Target Role")):
+            return True
         return False
 
     def __hash__(self) -> int:
         clean = "".join(c for c in self if c.isascii() and (c.isalnum() or c in " &")).strip()
         if clean in ("Profile", "Employee Profile", "My Profile"):
             return hash("Employee Profile")
+        if clean in ("Target Role Selection", "Target Role"):
+            return hash("Target Role Selection")
         return hash(clean)
 
     def __contains__(self, item: Any) -> bool:
@@ -50,10 +55,12 @@ class NavItem(str):
             return True
         if str(item) in ("Profile", "Employee Profile", "My Profile") and str(self) in ("Profile", "Employee Profile", "My Profile"):
             return True
+        if str(item) in ("Target Role Selection", "Target Role") and str(self) in ("Target Role Selection", "Target Role"):
+            return True
         return False
 
 
-def render_sidebar(cookie_controller: Any = None) -> str:
+def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> str:
     """Renders the professional dark-mode sidebar with teal/cyan accents and returns active page name."""
     with st.sidebar:
         # Check collapse state (default: expanded)
@@ -74,6 +81,29 @@ def render_sidebar(cookie_controller: Any = None) -> str:
                 padding-top: 0.85rem !important;
                 max-width: 76px !important;
                 box-sizing: border-box !important;
+            }
+            /* Collapsed mode: Centered Icon-only Account Settings Popover */
+            section[data-testid="stSidebar"] div[data-testid="stPopover"] > button {
+                justify-content: center !important;
+                padding: 0 !important;
+                gap: 0 !important;
+                min-height: 40px !important;
+                height: 40px !important;
+                width: 100% !important;
+            }
+            section[data-testid="stSidebar"] div[data-testid="stPopover"] > button::after {
+                display: none !important;
+            }
+            section[data-testid="stSidebar"] div[data-testid="stPopover"] > button [data-testid="stMarkdownContainer"],
+            section[data-testid="stSidebar"] div[data-testid="stPopover"] > button p,
+            section[data-testid="stSidebar"] div[data-testid="stPopover"] > button span {
+                display: none !important;
+                width: 0 !important;
+                height: 0 !important;
+                overflow: hidden !important;
+            }
+            section[data-testid="stSidebar"] div[data-testid="stPopover"] > button::before {
+                margin: 0 auto !important;
             }
             section[data-testid="stSidebar"] div[role="radiogroup"] label {
                 padding: 0 !important;
@@ -164,9 +194,9 @@ def render_sidebar(cookie_controller: Any = None) -> str:
             }
             section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(3) label:hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="2"]):hover::after,
-            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Target"]):hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(3):hover::after {
-                content: "Skills & Goals" !important;
+                content: "Target Role Selection" !important;
                 display: block !important;
                 position: absolute !important;
                 left: 72px !important;
@@ -186,9 +216,9 @@ def render_sidebar(cookie_controller: Any = None) -> str:
             }
             section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(4) label:hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="3"]):hover::after,
-            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"]):hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(4):hover::after {
-                content: "Resume Builder" !important;
+                content: "Skills & Goals" !important;
                 display: block !important;
                 position: absolute !important;
                 left: 72px !important;
@@ -208,8 +238,30 @@ def render_sidebar(cookie_controller: Any = None) -> str:
             }
             section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5) label:hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="4"]):hover::after,
-            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Career"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"]):hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(5):hover::after {
+                content: "Resume Builder" !important;
+                display: block !important;
+                position: absolute !important;
+                left: 72px !important;
+                top: 50% !important;
+                transform: translateY(-50%) !important;
+                background: #0F172A !important;
+                color: #FFFFFF !important;
+                padding: 0.45rem 0.85rem !important;
+                border-radius: 8px !important;
+                font-size: 0.82rem !important;
+                font-weight: 600 !important;
+                white-space: nowrap !important;
+                border: 1px solid rgba(0, 210, 255, 0.4) !important;
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7), 0 0 10px rgba(0, 210, 255, 0.25) !important;
+                pointer-events: none !important;
+                z-index: 999999 !important;
+            }
+            section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6) label:hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="5"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Career"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(6):hover::after {
                 content: "Career Development" !important;
                 display: block !important;
                 position: absolute !important;
@@ -268,7 +320,7 @@ def render_sidebar(cookie_controller: Any = None) -> str:
 <div style="display: none;">TalentSphere ELEVATE PLATFORM</div>
 </div>""")
             render_html('<div class="ts-expand-btn-anchor"></div>')
-            if st.button("»", key="btn_sidebar_expand", help="Expand sidebar (Full view)", use_container_width=True):
+            if st.button("Expand sidebar", key="btn_sidebar_expand", help="Expand sidebar", use_container_width=True):
                 st.session_state["sidebar_collapsed"] = False
                 st.rerun()
         else:
@@ -284,9 +336,29 @@ def render_sidebar(cookie_controller: Any = None) -> str:
 </div>""")
             with col_toggle:
                 render_html('<div class="ts-collapse-btn-anchor"></div>')
-                if st.button("«", key="btn_sidebar_collapse", help="Collapse sidebar (Compact view)", use_container_width=True):
+                if st.button("Collapse sidebar", key="btn_sidebar_collapse", help="Collapse sidebar", use_container_width=True):
                     st.session_state["sidebar_collapsed"] = True
                     st.rerun()
+
+        # Locked Assessment Navigation Banner
+        if is_locked:
+            if is_collapsed:
+                render_html("""
+                <div style="background: rgba(236, 72, 153, 0.18); border: 1.5px solid #EC4899; border-radius: 8px; width: 38px; height: 38px; margin: 0.45rem auto; display: flex; align-items: center; justify-content: center; color: #F472B6; font-size: 1.05rem; box-shadow: 0 0 12px rgba(236, 72, 153, 0.35);" title="Assessment in progress: Navigation locked">
+                    🔒
+                </div>
+                """)
+            else:
+                render_html("""
+                <div style="background: rgba(236, 72, 153, 0.12); border: 1.5px solid rgba(236, 72, 153, 0.45); border-radius: 12px; padding: 0.65rem 0.75rem; margin: 0.5rem 0 0.85rem 0; box-shadow: 0 0 15px rgba(236, 72, 153, 0.18);">
+                    <div style="display: flex; align-items: center; gap: 0.45rem; font-weight: 700; color: #F472B6; font-size: 0.82rem; margin-bottom: 0.2rem;">
+                        <span>🔒</span> Assessment in Progress
+                    </div>
+                    <div style="font-size: 0.74rem; color: #E2E8F0; line-height: 1.35;">
+                        Complete all 15 questions to unlock full platform navigation.
+                    </div>
+                </div>
+                """)
 
         # ---------------------------------------------------------------------
         # 2. Search Bar (Locates & filters available navigation pages)
@@ -294,22 +366,29 @@ def render_sidebar(cookie_controller: Any = None) -> str:
         pages = [
             NavItem("Dashboard"),
             NavItem("Employee Profile"),
+            NavItem("Target Role Selection"),
             NavItem("Skills & Goals"),
             NavItem("Resume Builder"),
             NavItem("Career Development"),
         ]
 
-        current_page = st.session_state.get("current_page", "Dashboard")
-        if current_page in ("My Profile", "Profile"):
+        current_page = "Assessment Center" if is_locked else st.session_state.get("current_page", "Dashboard")
+        if not is_locked and current_page in ("My Profile", "Profile"):
             current_page = "Employee Profile"
             st.session_state["current_page"] = "Employee Profile"
+        elif not is_locked and current_page in ("Target Role", "Target Role Selection"):
+            current_page = "Target Role Selection"
+            st.session_state["current_page"] = "Target Role Selection"
 
-        if current_page not in pages:
+        if not is_locked and current_page not in pages and current_page not in ("Assessment Center", "Admin Console", "Target Role Selection", "Target Role", "Detailed Skill Assessment"):
             current_page = "Dashboard"
 
         display_to_page = {p: str(p) for p in pages}
         display_to_page["Profile"] = "Employee Profile"
         display_to_page["Employee Profile"] = "Employee Profile"
+        display_to_page["Target Role Selection"] = "Target Role Selection"
+        display_to_page["Target Role"] = "Target Role Selection"
+        display_to_page["🎯 Target Role Selection"] = "Target Role Selection"
         display_to_page["👤 Profile"] = "Employee Profile"
         display_to_page["📊 Dashboard"] = "Dashboard"
         display_to_page["👤 Employee Profile"] = "Employee Profile"
@@ -386,6 +465,11 @@ def render_sidebar(cookie_controller: Any = None) -> str:
 
         def _on_sidebar_nav_change() -> None:
             """Callback triggered whenever user selects a sidebar navigation item."""
+            if is_locked:
+                st.session_state["current_page"] = "Assessment Center"
+                st.session_state["_sidebar_last_synced_page"] = "Assessment Center"
+                st.toast("Initial Assessment in progress — complete all 15 questions to unlock navigation.", icon="🔒")
+                return
             selected = st.session_state.get("sidebar_navigation_radio")
             target = _get_target_page(selected)
             if target:
@@ -409,7 +493,10 @@ def render_sidebar(cookie_controller: Any = None) -> str:
 
         # Fallback sync for headless testing environments
         target_page = _get_target_page(selected_display)
-        if target_page and current_page in pages and target_page != current_page:
+        if is_locked:
+            st.session_state["current_page"] = "Assessment Center"
+            st.session_state["_sidebar_last_synced_page"] = "Assessment Center"
+        elif target_page and current_page in pages and target_page != current_page:
             st.session_state["current_page"] = target_page
             st.session_state["_sidebar_last_synced_page"] = target_page
             st.rerun()
@@ -417,7 +504,7 @@ def render_sidebar(cookie_controller: Any = None) -> str:
         # ---------------------------------------------------------------------
         # 4. User Account & Session Controls (Bottom Section)
         # ---------------------------------------------------------------------
-        render_html("""<hr style="margin: 1.15rem 0 0.85rem 0; border: none; border-top: 1px solid rgba(255, 255, 255, 0.08);">""")
+        render_html("""<hr style="margin: 0.85rem 0 0.55rem 0; border: none; border-top: 1px solid rgba(255, 255, 255, 0.08);">""")
 
         employee = st.session_state.get("employee", {})
         is_logged_in = st.session_state.get("is_authenticated", True)
@@ -442,9 +529,12 @@ def render_sidebar(cookie_controller: Any = None) -> str:
                 # Collapsed View Profile action
                 render_html('<div class="ts-view-profile-anchor"></div>')
                 if st.button("👤", key="btn_sidebar_view_profile", help="View Profile", use_container_width=True):
-                    st.session_state["current_page"] = "Employee Profile"
-                    st.session_state["_sidebar_last_synced_page"] = None
-                    st.rerun()
+                    if is_locked:
+                        st.toast("Initial Assessment in progress — complete all 15 questions to unlock your profile.", icon="🔒")
+                    else:
+                        st.session_state["current_page"] = "Employee Profile"
+                        st.session_state["_sidebar_last_synced_page"] = None
+                        st.rerun()
 
                 # Collapsed Account Settings Popover
                 with st.popover("⚙", use_container_width=True, help="Account Settings"):
@@ -455,12 +545,15 @@ def render_sidebar(cookie_controller: Any = None) -> str:
 <div style="font-size: 0.78rem; color: #94A3B8; margin-bottom: 0.65rem;">Session: <span style="color: #10B981; font-weight: 600;">Active</span></div>
 </div>""")
                     if st.button("View Profile", key="btn_account_popover_profile", use_container_width=True):
-                        st.session_state["current_page"] = "Employee Profile"
-                        st.session_state["_sidebar_last_synced_page"] = None
-                        st.rerun()
+                        if is_locked:
+                            st.toast("Initial Assessment in progress — complete all 15 questions to unlock your profile.", icon="🔒")
+                        else:
+                            st.session_state["current_page"] = "Employee Profile"
+                            st.session_state["_sidebar_last_synced_page"] = None
+                            st.rerun()
             else:
                 # Expanded: Clean modern teal SaaS user card
-                render_html(f"""<div class="ts-sidebar-user-card" style="background: #161A29; border: 1px solid rgba(0, 210, 255, 0.18); border-radius: 12px; padding: 0.70rem 0.80rem; margin-bottom: 0.50rem; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); display: flex; align-items: center; gap: 0.7rem;">
+                render_html(f"""<div class="ts-sidebar-user-card" style="background: #161A29; border: 1px solid rgba(0, 210, 255, 0.18); border-radius: 12px; padding: 0.65rem 0.75rem; margin-bottom: 0.45rem; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); display: flex; align-items: center; gap: 0.7rem;">
 <div style="position: relative; flex-shrink: 0;">
 <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #0D7A82 0%, #00D2FF 100%); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: 'Poppins', 'Inter', sans-serif; font-weight: 800; font-size: 0.88rem; box-shadow: 0 0 10px rgba(0, 210, 255, 0.35); border: 2px solid rgba(255, 255, 255, 0.2);">
 {avatar_initials}
@@ -476,12 +569,15 @@ def render_sidebar(cookie_controller: Any = None) -> str:
                 # Prominent View Profile Action Button (Direct navigation to Employee Profile page)
                 render_html('<div class="ts-view-profile-anchor"></div>')
                 if st.button("View Profile", key="btn_sidebar_view_profile", help="Open your full Profile", use_container_width=True):
-                    st.session_state["current_page"] = "Employee Profile"
-                    st.session_state["_sidebar_last_synced_page"] = None
-                    st.rerun()
+                    if is_locked:
+                        st.toast("Initial Assessment in progress — complete all 15 questions to unlock your profile.", icon="🔒")
+                    else:
+                        st.session_state["current_page"] = "Employee Profile"
+                        st.session_state["_sidebar_last_synced_page"] = None
+                        st.rerun()
 
                 # Separate Account Settings Action (Clean, non-overlapping with Lucide Settings outline icon)
-                with st.popover("Account Settings", use_container_width=True):
+                with st.popover("Account Settings", use_container_width=True, help="Account Settings"):
                     render_html(f"""<div style="padding: 0.35rem 0.1rem; font-size: 0.85rem; color: #CBD5E1; font-family: 'Poppins', 'Inter', sans-serif;">
 <div style="font-weight: 700; color: #FFFFFF; font-size: 0.95rem; margin-bottom: 0.25rem;">{emp_name}</div>
 <div style="color: #00D2FF; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.6rem;">{job_title} · {dept}</div>
@@ -489,9 +585,12 @@ def render_sidebar(cookie_controller: Any = None) -> str:
 <div style="font-size: 0.78rem; color: #94A3B8; margin-bottom: 0.65rem;">Session: <span style="color: #10B981; font-weight: 600;">Active</span></div>
 </div>""")
                     if st.button("View Profile", key="btn_account_popover_profile", use_container_width=True):
-                        st.session_state["current_page"] = "Employee Profile"
-                        st.session_state["_sidebar_last_synced_page"] = None
-                        st.rerun()
+                        if is_locked:
+                            st.toast("Initial Assessment in progress — complete all 15 questions to unlock your profile.", icon="🔒")
+                        else:
+                            st.session_state["current_page"] = "Employee Profile"
+                            st.session_state["_sidebar_last_synced_page"] = None
+                            st.rerun()
 
         # Session Controls: Reset Data & Sign Out
         if is_collapsed:
@@ -584,4 +683,6 @@ TalentSphere Platform · Elevate v2.0<br>
 <span style="color: #2DD4BF; font-weight: 600;">Workforce Intelligence & Growth</span>
 </div>""")
 
+    if is_locked:
+        return "Assessment Center"
     return st.session_state.get("current_page", "Dashboard")

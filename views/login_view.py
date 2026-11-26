@@ -696,7 +696,15 @@ def render_login_page(initial_tab: str = "signin", cookie_controller: Any = None
                 unsafe_allow_html=True,
             )
 
-            # 1. Email address input
+            # Display registration success message if redirected from registration
+            reg_success = st.session_state.pop("registration_success_message", None)
+            if reg_success:
+                st.success(reg_success)
+
+            # 1. Email address input (prefilled if redirected from registration)
+            if "login_prefill_email" in st.session_state:
+                st.session_state["login_email_input"] = st.session_state.pop("login_prefill_email")
+
             email = st.text_input(
                 "Email address",
                 value="",
@@ -728,6 +736,8 @@ def render_login_page(initial_tab: str = "signin", cookie_controller: Any = None
                 st.markdown('<div class="ts-forgot-wrap">', unsafe_allow_html=True)
                 if st.button("Forgot password?", key="btn_forgot_password_link", type="tertiary"):
                     st.session_state["auth_tab"] = "forgot"
+                    st.session_state.pop("password_reset_success", None)
+                    st.session_state.pop("password_reset_msg", None)
                     st.session_state["current_page"] = "Login"
                     st.rerun()
                 st.markdown('</div>', unsafe_allow_html=True)
@@ -749,8 +759,13 @@ def render_login_page(initial_tab: str = "signin", cookie_controller: Any = None
                         user = services.core.login(email.strip(), password)
                         if user:
                             st.session_state["is_authenticated"] = True
-                            st.session_state["current_page"] = "Dashboard"
                             st.session_state["user_id"] = user["id"]
+                            if user.get("role") == "admin":
+                                st.session_state["current_page"] = "Admin Console"
+                            elif services.core.is_initial_assessment_locked(user["id"]):
+                                st.session_state["current_page"] = "Assessment Center"
+                            else:
+                                st.session_state["current_page"] = "Dashboard"
 
                             # Persistent session handling ("Remember me")
                             remember_me = st.session_state.get("login_remember_chk", False)
@@ -932,40 +947,31 @@ def render_login_page(initial_tab: str = "signin", cookie_controller: Any = None
                     st.error("Please accept the Terms of Service and Privacy Policy to proceed.")
                 else:
                     with st.spinner("Creating account..."):
-                        ok, msg = services.core.register(reg_name.strip(), reg_email.strip(), reg_password)
+                        ok, msg = services.core.register(
+                            reg_name.strip(),
+                            reg_email.strip(),
+                            reg_password,
+                            role="employee",
+                            registration_source="web_registration",
+                        )
                         if ok:
-                            new_user = services.core.login(reg_email.strip(), reg_password)
-                            if new_user:
-                                services.core.save_profile(new_user["id"], {
+                            # Save employee profile information in the database
+                            user_rec = services.core.get_user_by_email(reg_email.strip())
+                            if user_rec:
+                                services.core.save_profile(user_rec["id"], {
                                     "target_role": reg_track,
                                     "job_title": reg_track,
                                 })
 
-                                st.session_state["is_authenticated"] = True
-                                st.session_state["current_page"] = "Dashboard"
-                                st.session_state["user_id"] = new_user["id"]
-
-                                name_parts = reg_name.strip().split()
-                                initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "EM"
-
-                                if "employee" not in st.session_state:
-                                    st.session_state["employee"] = {}
-
-                                st.session_state["employee"]["id"] = new_user["id"]
-                                st.session_state["employee"]["name"] = reg_name.strip()
-                                st.session_state["employee"]["email"] = reg_email.strip()
-                                st.session_state["employee"]["job_title"] = reg_track
-                                st.session_state["employee"]["avatar_initials"] = initials
-
-                                if "career_target" in st.session_state:
-                                    st.session_state["career_target"]["role_title"] = reg_track
-
-                                st.success(f"Account created successfully for {reg_name.strip()}! Directing to your dashboard...")
-                                st.rerun()
-                            else:
-                                st.success(msg)
-                                st.session_state["auth_tab"] = "signin"
-                                st.rerun()
+                            # Do NOT automatically authenticate. Redirect to Login page with success message.
+                            st.session_state["registration_success_message"] = "Account created successfully! Please log in to continue."
+                            st.session_state["login_prefill_email"] = reg_email.strip()
+                            st.session_state["auth_tab"] = "signin"
+                            st.session_state["current_page"] = "Login"
+                            st.session_state["is_authenticated"] = False
+                            st.session_state.pop("user_id", None)
+                            st.session_state.pop("employee", None)
+                            st.rerun()
                         else:
                             st.error(msg)
 
@@ -1005,17 +1011,28 @@ def render_login_page(initial_tab: str = "signin", cookie_controller: Any = None
             st.markdown('</div>', unsafe_allow_html=True)
 
             if btn_forgot:
-                if not forgot_email.strip():
+                clean_forgot_email = forgot_email.strip()
+                if not clean_forgot_email:
                     st.error("Please enter your work email address.")
-                elif "@" not in forgot_email or "." not in forgot_email:
+                elif "@" not in clean_forgot_email or "." not in clean_forgot_email:
                     st.error("Please enter a valid email address.")
                 else:
                     with st.spinner("Processing request..."):
-                        ok, msg = services.core.request_password_reset(forgot_email.strip())
-                        if ok:
-                            st.success(msg)
+                        res = services.core.request_password_reset(clean_forgot_email)
+                        if res[0]:
+                            token = getattr(res, "token", None) or (res[2] if len(res) > 2 else None)
+                            if token:
+                                st.query_params["reset_token"] = token
+                                st.session_state["reset_token"] = token
+                                st.session_state["auth_tab"] = "reset"
+                                st.session_state["current_page"] = "Login"
+                                st.session_state.pop("password_reset_success", None)
+                                st.session_state.pop("password_reset_msg", None)
+                                st.rerun()
+                            else:
+                                st.success(res[1])
                         else:
-                            st.error(msg)
+                            st.error(res[1])
 
             st.markdown(
                 '<div class="ts-auth-footer"><span>Remembered your password?</span>',
@@ -1023,6 +1040,8 @@ def render_login_page(initial_tab: str = "signin", cookie_controller: Any = None
             )
             if st.button("Back to sign in", key="link_forgot_to_signin", type="secondary"):
                 st.session_state["auth_tab"] = "signin"
+                st.session_state.pop("password_reset_success", None)
+                st.session_state.pop("password_reset_msg", None)
                 st.session_state["current_page"] = "Login"
                 st.rerun()
             st.markdown('</div>', unsafe_allow_html=True)
@@ -1031,129 +1050,155 @@ def render_login_page(initial_tab: str = "signin", cookie_controller: Any = None
         # 4. RESET PASSWORD EXECUTION FORM
         # ---------------------------------------------------------------------
         elif current_tab == "reset":
-            reset_token = st.session_state.get("reset_token") or st.query_params.get("reset_token", "")
-            token_info = services.core.validate_reset_token(reset_token)
-
-            if not token_info:
+            if st.session_state.get("password_reset_success"):
                 st.markdown(
                     """
                     <div class="ts-auth-header">
-                        <div class="ts-auth-title" style="color: #DC2626;">Invalid or Expired Link</div>
-                        <div class="ts-auth-subtitle">This password reset link is invalid, has expired, or has already been used. Please request a new one.</div>
+                        <div class="ts-auth-title" style="color: #10B981;">Password Updated</div>
+                        <div class="ts-auth-subtitle">Your password has been reset successfully. You can now sign in with your new password.</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
-                if st.button("Request New Reset Link", key="btn_req_new_link", use_container_width=True):
-                    st.session_state["auth_tab"] = "forgot"
-                    st.session_state.pop("reset_token", None)
-                    if "reset_token" in st.query_params:
-                        del st.query_params["reset_token"]
-                    st.rerun()
+                st.success(st.session_state.get("password_reset_msg", "Your password has been reset successfully. You can now sign in with your new password."))
 
-                st.markdown(
-                    '<div class="ts-auth-footer"><span>Back to</span>',
-                    unsafe_allow_html=True,
-                )
-                if st.button("Sign in", key="link_invalid_reset_to_signin", type="secondary"):
+                st.markdown('<div class="ts-auth-btn-primary" style="margin-top: 1rem;">', unsafe_allow_html=True)
+                if st.button("Return to Login →", key="btn_return_to_login", use_container_width=True):
+                    st.session_state.pop("password_reset_success", None)
+                    st.session_state.pop("password_reset_msg", None)
                     st.session_state["auth_tab"] = "signin"
-                    st.session_state.pop("reset_token", None)
-                    if "reset_token" in st.query_params:
-                        del st.query_params["reset_token"]
-                    st.rerun()
-                st.markdown('</div>', unsafe_allow_html=True)
-            else:
-                st.markdown(
-                    f"""
-                    <div class="ts-auth-header">
-                        <div class="ts-auth-title">Set new password</div>
-                        <div class="ts-auth-subtitle">Create a new, secure password for <b>{token_info['email']}</b>.</div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-
-                show_reset_pw = st.session_state.get("chk_show_pw_reset", False)
-                pw_class = "ts-password-container ts-pw-visible" if show_reset_pw else "ts-password-container"
-
-                st.markdown(f'<div class="{pw_class}">', unsafe_allow_html=True)
-                new_pw = st.text_input(
-                    "New password",
-                    type="default" if show_reset_pw else "password",
-                    placeholder="At least 8 characters",
-                    key="reset_new_password_input",
-                )
-                st.checkbox("Show password", key="chk_show_pw_reset")
-                st.markdown('</div>', unsafe_allow_html=True)
-
-                confirm_pw = st.text_input(
-                    "Confirm new password",
-                    type="default" if show_reset_pw else "password",
-                    placeholder="Re-enter your new password",
-                    key="reset_confirm_password_input",
-                )
-
-                # Password requirement badges
-                has_length = len(new_pw) >= 8
-                has_mix = any(c.isalpha() for c in new_pw) and any(c.isdigit() for c in new_pw)
-                len_class = "ts-rule-passed" if has_length else "ts-rule-pending"
-                len_icon = "check_circle" if has_length else "circle"
-                mix_class = "ts-rule-passed" if has_mix else "ts-rule-pending"
-                mix_icon = "check_circle" if has_mix else "circle"
-
-                st.markdown(
-                    f"""
-                    <div style="margin: 0.2rem 0 0.5rem 0; display: flex; flex-direction: column; gap: 0.25rem;">
-                        <div class="ts-rule-item {len_class}">
-                            <span class="material-symbols-outlined" style="font-size: 14px;">{len_icon}</span>
-                            <span>Minimum 8 characters</span>
-                        </div>
-                        <div class="ts-rule-item {mix_class}">
-                            <span class="material-symbols-outlined" style="font-size: 14px;">{mix_icon}</span>
-                            <span>Includes a letter and a number</span>
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-
-                st.markdown('<div class="ts-auth-btn-primary">', unsafe_allow_html=True)
-                btn_reset = st.button("Update Password →", key="btn_reset_submit", use_container_width=True)
-                st.markdown('</div>', unsafe_allow_html=True)
-
-                if btn_reset:
-                    if len(new_pw) < 8:
-                        st.error("Your password must contain at least 8 characters.")
-                    elif not (any(c.isalpha() for c in new_pw) and any(c.isdigit() for c in new_pw)):
-                        st.error("Your password must include both letters and numbers.")
-                    elif new_pw != confirm_pw:
-                        st.error("Passwords do not match. Please re-enter them.")
-                    else:
-                        with st.spinner("Updating password..."):
-                            ok, msg = services.core.reset_password(reset_token, new_pw)
-                            if ok:
-                                st.success(msg)
-                                st.session_state.pop("reset_token", None)
-                                if "reset_token" in st.query_params:
-                                    del st.query_params["reset_token"]
-                                st.session_state["auth_tab"] = "signin"
-                                st.session_state["current_page"] = "Login"
-                                st.rerun()
-                            else:
-                                st.error(msg)
-
-                st.markdown(
-                    '<div class="ts-auth-footer"><span>Cancel and</span>',
-                    unsafe_allow_html=True,
-                )
-                if st.button("Back to sign in", key="link_reset_to_signin", type="secondary"):
-                    st.session_state["auth_tab"] = "signin"
-                    st.session_state.pop("reset_token", None)
-                    if "reset_token" in st.query_params:
-                        del st.query_params["reset_token"]
                     st.session_state["current_page"] = "Login"
                     st.rerun()
                 st.markdown('</div>', unsafe_allow_html=True)
+            else:
+                reset_token = st.session_state.get("reset_token") or st.query_params.get("reset_token", "")
+                token_info = services.core.validate_reset_token(reset_token)
+
+                if not token_info:
+                    st.markdown(
+                        """
+                        <div class="ts-auth-header">
+                            <div class="ts-auth-title" style="color: #DC2626;">Invalid or Expired Link</div>
+                            <div class="ts-auth-subtitle">This password reset link is invalid, has expired, or has already been used. Please request a new one.</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                    if st.button("Request New Reset Link", key="btn_req_new_link", use_container_width=True):
+                        st.session_state["auth_tab"] = "forgot"
+                        st.session_state.pop("reset_token", None)
+                        st.session_state.pop("password_reset_success", None)
+                        st.session_state.pop("password_reset_msg", None)
+                        if "reset_token" in st.query_params:
+                            del st.query_params["reset_token"]
+                        st.rerun()
+
+                    st.markdown(
+                        '<div class="ts-auth-footer"><span>Back to</span>',
+                        unsafe_allow_html=True,
+                    )
+                    if st.button("Sign in", key="link_invalid_reset_to_signin", type="secondary"):
+                        st.session_state["auth_tab"] = "signin"
+                        st.session_state.pop("reset_token", None)
+                        st.session_state.pop("password_reset_success", None)
+                        st.session_state.pop("password_reset_msg", None)
+                        if "reset_token" in st.query_params:
+                            del st.query_params["reset_token"]
+                        st.rerun()
+                    st.markdown('</div>', unsafe_allow_html=True)
+                else:
+                    st.markdown(
+                        f"""
+                        <div class="ts-auth-header">
+                            <div class="ts-auth-title">Set new password</div>
+                            <div class="ts-auth-subtitle">Create a new, secure password for <b>{token_info['email']}</b>.</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+                    show_reset_pw = st.session_state.get("chk_show_pw_reset", False)
+                    pw_class = "ts-password-container ts-pw-visible" if show_reset_pw else "ts-password-container"
+
+                    st.markdown(f'<div class="{pw_class}">', unsafe_allow_html=True)
+                    new_pw = st.text_input(
+                        "New password",
+                        type="default" if show_reset_pw else "password",
+                        placeholder="At least 8 characters",
+                        key="reset_new_password_input",
+                    )
+                    st.checkbox("Show password", key="chk_show_pw_reset")
+                    st.markdown('</div>', unsafe_allow_html=True)
+
+                    confirm_pw = st.text_input(
+                        "Confirm new password",
+                        type="default" if show_reset_pw else "password",
+                        placeholder="Re-enter your new password",
+                        key="reset_confirm_password_input",
+                    )
+
+                    # Password requirement badges
+                    has_length = len(new_pw) >= 8
+                    has_mix = any(c.isalpha() for c in new_pw) and any(c.isdigit() for c in new_pw)
+                    len_class = "ts-rule-passed" if has_length else "ts-rule-pending"
+                    len_icon = "check_circle" if has_length else "circle"
+                    mix_class = "ts-rule-passed" if has_mix else "ts-rule-pending"
+                    mix_icon = "check_circle" if has_mix else "circle"
+
+                    st.markdown(
+                        f"""
+                        <div style="margin: 0.2rem 0 0.5rem 0; display: flex; flex-direction: column; gap: 0.25rem;">
+                            <div class="ts-rule-item {len_class}">
+                                <span class="material-symbols-outlined" style="font-size: 14px;">{len_icon}</span>
+                                <span>Minimum 8 characters</span>
+                            </div>
+                            <div class="ts-rule-item {mix_class}">
+                                <span class="material-symbols-outlined" style="font-size: 14px;">{mix_icon}</span>
+                                <span>Includes a letter and a number</span>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+                    st.markdown('<div class="ts-auth-btn-primary">', unsafe_allow_html=True)
+                    btn_reset = st.button("Update Password →", key="btn_reset_submit", use_container_width=True)
+                    st.markdown('</div>', unsafe_allow_html=True)
+
+                    if btn_reset:
+                        if len(new_pw) < 8:
+                            st.error("Your password must contain at least 8 characters.")
+                        elif not (any(c.isalpha() for c in new_pw) and any(c.isdigit() for c in new_pw)):
+                            st.error("Your password must include both letters and numbers.")
+                        elif new_pw != confirm_pw:
+                            st.error("Passwords do not match. Please re-enter them.")
+                        else:
+                            with st.spinner("Updating password..."):
+                                ok, msg = services.core.reset_password(reset_token, new_pw)
+                                if ok:
+                                    st.session_state.pop("reset_token", None)
+                                    if "reset_token" in st.query_params:
+                                        del st.query_params["reset_token"]
+                                    st.session_state["password_reset_success"] = True
+                                    st.session_state["password_reset_msg"] = msg
+                                    st.rerun()
+                                else:
+                                    st.error(msg)
+
+                    st.markdown(
+                        '<div class="ts-auth-footer"><span>Cancel and</span>',
+                        unsafe_allow_html=True,
+                    )
+                    if st.button("Back to sign in", key="link_reset_to_signin", type="secondary"):
+                        st.session_state["auth_tab"] = "signin"
+                        st.session_state.pop("reset_token", None)
+                        st.session_state.pop("password_reset_success", None)
+                        st.session_state.pop("password_reset_msg", None)
+                        if "reset_token" in st.query_params:
+                            del st.query_params["reset_token"]
+                        st.session_state["current_page"] = "Login"
+                        st.rerun()
+                    st.markdown('</div>', unsafe_allow_html=True)
 
         # Fallback if unknown tab
         else:

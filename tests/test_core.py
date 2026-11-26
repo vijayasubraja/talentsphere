@@ -60,20 +60,28 @@ def test_unregistered_email_rejected_and_no_url(capsys):
     from services.core import request_password_reset
     ok, msg = request_password_reset("nonexistent-user-12345@domain.com")
     assert not ok
-    assert "not registered" in msg.lower()
+    assert msg == "This email address is not registered. Please enter a valid registered email address."
     captured = capsys.readouterr()
     assert "Password reset URL:" not in captured.out
+    assert "reset_token=" not in captured.out
 
 
-def test_reset_url_printed_to_terminal(capsys):
-    from services.core import register, request_password_reset
+def test_no_reset_url_printed_to_terminal(capsys):
+    from services.core import register, request_password_reset, validate_reset_token
     email = f"print-test-{uuid.uuid4().hex[:8]}@example.com"
     register("Print Test", email, "InitialPass123")
-    ok, msg = request_password_reset(email)
+    res = request_password_reset(email)
+    ok, msg = res
     assert ok
+    # Verify raw token is generated and valid without being logged
+    assert res.token is not None
+    assert len(res.token) > 20
+    assert validate_reset_token(res.token) is not None
+    # Verify no URL or token is printed to terminal
     captured = capsys.readouterr()
-    assert "Password reset URL: http" in captured.out
-    assert "?reset_token=" in captured.out
+    assert "Password reset URL:" not in captured.out
+    assert "reset_token=" not in captured.out
+    assert res.token not in captured.out
 
 
 def test_password_reset_success_flow():

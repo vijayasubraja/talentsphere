@@ -42,13 +42,14 @@ def test_sidebar_expanded_structure():
     # 3. Search input
     assert at.sidebar.text_input(key="sidebar_search_input") is not None
 
-    # 4. Navigation radio with all 5 core routes
+    # 4. Navigation radio with all 6 core routes
     radio = at.sidebar.radio[0]
     assert radio.key == "sidebar_navigation_radio"
     options = list(radio.options)
-    assert len(options) == 5
+    assert len(options) == 6
     assert any("Dashboard" in opt for opt in options)
     assert any(opt in ("Profile", "Employee Profile") or "Profile" in opt for opt in options)
+    assert any("Target Role Selection" in opt for opt in options)
     assert any("Skills & Goals" in opt for opt in options)
     assert any("Resume Builder" in opt for opt in options)
     assert any("Career Development" in opt for opt in options)
@@ -88,11 +89,19 @@ def test_sidebar_search_filtering():
     assert len(options) == 1
     assert options[0] in ("Profile", "Employee Profile") or "Profile" in options[0]
 
+    # Filter for Target Role Selection
+    at.sidebar.text_input(key="sidebar_search_input").input("target")
+    at.run()
+    assert not at.exception
+    radio = at.sidebar.radio[0]
+    options = list(radio.options)
+    assert any("Target Role Selection" in opt for opt in options)
+
     # Clear button clears filter
     at.sidebar.button(key="btn_clear_nav_search").click()
     at.run()
     assert not at.exception
-    assert len(at.sidebar.radio[0].options) == 5
+    assert len(at.sidebar.radio[0].options) == 6
 
 
 def test_sidebar_collapse_and_expand_toggle():
@@ -182,9 +191,10 @@ def test_no_horizontal_top_navbar_on_dashboard_and_exclusive_vertical_sidebar():
     radio = at.sidebar.radio[0]
     assert radio.key == "sidebar_navigation_radio"
     options = list(radio.options)
-    assert len(options) == 5
+    assert len(options) == 6
     assert any("Dashboard" in opt for opt in options)
     assert any(opt in ("Profile", "Employee Profile") or "Profile" in opt for opt in options)
+    assert any("Target Role Selection" in opt for opt in options)
     assert any("Skills & Goals" in opt for opt in options)
     assert any("Resume Builder" in opt for opt in options)
     assert any("Career Development" in opt for opt in options)
@@ -286,3 +296,54 @@ def test_sidebar_profile_label_renaming():
 
 
 
+
+
+def test_sidebar_toggle_icons_and_account_settings_styling():
+    """Verify Lucide toggle icons, tooltips, settings icon, chevron dropdown, and expand_more suppression."""
+    css = get_dark_theme_css()
+
+    # 1. Toggle button key-based CSS targets
+    assert "st-key-btn_sidebar_collapse" in css
+    assert "st-key-btn_sidebar_expand" in css
+
+    # 2. Lucide panel-left-close and panel-left-open SVGs
+    assert "m16 15-3-3 3-3" in css  # panel-left-close
+    assert "m14 9 3 3-3 3" in css  # panel-left-open
+
+    # 3. Account Settings Lucide settings icon on ::before & chevron-down on ::after
+    assert 'div[data-testid="stPopover"] > button::before' in css
+    assert 'div[data-testid="stPopover"] > button::after' in css
+    assert "m6 9 6 6 6-6" in css  # chevron-down
+
+    # 4. Explicit suppression of literal expand_more / material symbol text
+    assert 'span[class*="material"]' in css
+    assert "display: none !important" in css
+
+    # 5. Interactive toggle verification in AppTest
+    at = AppTest.from_file(APP_PATH, default_timeout=30)
+    at.session_state["is_authenticated"] = True
+    at.session_state["user_id"] = 1
+    at.session_state["current_page"] = "Dashboard"
+    at.session_state["sidebar_collapsed"] = False
+    at.run()
+    assert not at.exception
+
+    # Check collapse button tooltip
+    collapse_btn = at.sidebar.button(key="btn_sidebar_collapse")
+    assert collapse_btn is not None
+    assert collapse_btn.help == "Collapse sidebar"
+
+    # Click collapse
+    collapse_btn.click().run()
+    assert not at.exception
+    assert at.session_state["sidebar_collapsed"] is True
+
+    # Check expand button tooltip
+    expand_btn = at.sidebar.button(key="btn_sidebar_expand")
+    assert expand_btn is not None
+    assert expand_btn.help == "Expand sidebar"
+
+    # Click expand
+    expand_btn.click().run()
+    assert not at.exception
+    assert at.session_state["sidebar_collapsed"] is False

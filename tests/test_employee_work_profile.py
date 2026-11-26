@@ -14,6 +14,7 @@ Explicitly verifies all 11 testing requirements:
 11. No existing navigation or unrelated application functionality is broken.
 """
 
+from datetime import date, timedelta
 from pathlib import Path
 import uuid
 import pytest
@@ -310,7 +311,7 @@ def test_req_9_suggestions_update_based_on_work_progress():
     services.core.add_employee_task(uid, {
         "title": "High Priority Pending Task",
         "priority": "High",
-        "due_date": "2026-11-20",
+        "due_date": (date.today() + timedelta(days=10)).isoformat(),
         "status": "Not Started",
     })
 

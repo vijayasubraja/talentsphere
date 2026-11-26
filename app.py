@@ -122,7 +122,7 @@ if "is_authenticated" not in st.session_state:
 
 if "current_page" not in st.session_state:
     query_page = st.query_params.get("page")
-    if query_page and query_page in ("Dashboard", "Employee Profile", "Skills & Goals", "Resume Builder", "Career Development"):
+    if query_page and query_page in ("Dashboard", "Assessment Center", "Employee Profile", "Target Role Selection", "Target Role", "Skills & Goals", "Goals & Learning", "Resume Builder", "Career Development", "Admin Console"):
         st.session_state["current_page"] = query_page
     else:
         st.session_state["current_page"] = "Login"
@@ -142,7 +142,7 @@ if not st.session_state.get("is_authenticated", False) and st.session_state.get(
             st.session_state["user_id"] = valid_user["id"]
             st.session_state["remember_token"] = valid_user["signed_token"]
             query_page = st.query_params.get("page")
-            if query_page and query_page in ("Dashboard", "Employee Profile", "Skills & Goals", "Resume Builder", "Career Development"):
+            if query_page and query_page in ("Dashboard", "Assessment Center", "Employee Profile", "Target Role Selection", "Target Role", "Skills & Goals", "Goals & Learning", "Resume Builder", "Career Development", "Admin Console"):
                 st.session_state["current_page"] = query_page
             elif "current_page" not in st.session_state or st.session_state["current_page"] == "Login":
                 st.session_state["current_page"] = "Dashboard"
@@ -256,8 +256,21 @@ else:
     from components.styles import get_dark_theme_css
     st.markdown(get_dark_theme_css(), unsafe_allow_html=True)
 
+    uid = st.session_state.get("user_id")
+    user_status = services.core.get_user_assessment_status(uid) if uid else "completed"
+    user_role = services.core.get_user_role(uid) if uid else "employee"
+    is_locked = services.core.is_initial_assessment_locked(uid) if uid else False
+
+    # Mandatory Assessment Enforcement: newly registered employees must complete baseline assessment before dashboard
+    if is_locked and not st.session_state.get("bypass_initial_assessment_gate", False):
+        st.session_state["current_page"] = "Assessment Center"
+
     from components.sidebar import render_sidebar
-    active_page = render_sidebar(cookie_controller=cookie_controller)
+    active_page = render_sidebar(cookie_controller=cookie_controller, is_locked=is_locked)
+    if is_locked and not st.session_state.get("bypass_initial_assessment_gate", False):
+        active_page = "Assessment Center"
+        st.session_state["current_page"] = "Assessment Center"
+
     try:
         if st.query_params.get("page") != active_page:
             st.query_params["page"] = active_page
@@ -269,16 +282,71 @@ else:
     from views.resume_builder_view import render_resume_builder_page
     from views.skills_goals_view import render_skills_goals_page
     from views.career_development_view import render_career_development_page
+    from views.assessment_view import render_assessment_page
+    from views.admin_view import render_admin_page
+    from views.target_role_view import render_target_role_page
+
+    def _render_detailed_skill_assessment_stage() -> None:
+        """Renders the transition stage for Detailed Skill Assessment."""
+        uid = st.session_state.get("user_id")
+        if not uid:
+            demo = services.core.get_user_by_email("eleanor.vance@talentsphere.io")
+            uid = demo["id"] if demo else 1
+
+        target = services.core.get_target_role(uid) or {}
+        t_role = target.get("target_role", "Selected Target Role")
+        t_dept = target.get("target_department", "IT")
+        t_lvl = target.get("target_career_level", "Mid-level")
+        lvl = services.core.get_user_current_level(uid) or "Intermediate"
+
+        st.markdown(f"""
+        <div style="background: #161A29; border: 1.5px solid rgba(0, 210, 255, 0.35); border-radius: 16px; padding: 2rem; max-width: 820px; margin: 1.5rem auto; box-shadow: 0 10px 30px rgba(0,0,0,0.45);">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #00D2FF; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.35rem;">
+                ONBOARDING STAGE 4: DETAILED SKILL EVALUATION
+            </div>
+            <h2 style="color: #FFFFFF; margin: 0 0 0.5rem 0; font-size: 1.85rem;">Detailed Skill Assessment</h2>
+            <div style="display: inline-block; background: rgba(0, 210, 255, 0.1); border: 1px solid #00D2FF; border-radius: 8px; padding: 0.35rem 0.85rem; font-size: 0.88rem; font-weight: 700; color: #00D2FF; margin-bottom: 1rem;">
+                Target Track: {t_role} ({t_dept}) · Tier: {t_lvl} · Initial Baseline: {lvl}
+            </div>
+            <p style="color: #CBD5E1; font-size: 0.98rem; line-height: 1.6; margin-bottom: 0.75rem;">
+                Your target career direction is set. The platform will calibrate domain-specific competency evaluation modules tailored to your overall <b style="color: #10B981;">{lvl}</b> proficiency baseline.
+            </p>
+            <p style="color: #94A3B8; font-size: 0.88rem; line-height: 1.5; margin-bottom: 0;">
+                Next in workflow: <b>Detailed Skill Assessment</b> ➔ <b>Skill Gap Analysis</b> ➔ <b>Career Recommendations</b> ➔ <b>Dashboard</b>.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            if st.button("📊 View Evaluated Gaps & Goals ➔", key="btn_detailed_to_goals", type="primary", use_container_width=True):
+                st.session_state["current_page"] = "Skills & Goals"
+                st.rerun()
+        with c2:
+            if st.button("🚀 Explore Career Milestones ➔", key="btn_detailed_to_career", type="secondary", use_container_width=True):
+                st.session_state["current_page"] = "Career Development"
+                st.rerun()
+        with c3:
+            if st.button("🏠 Return to Dashboard ➔", key="btn_detailed_to_dash", type="secondary", use_container_width=True):
+                st.session_state["current_page"] = "Dashboard"
+                st.rerun()
 
     # Page Router with Graceful Fallback
     try:
-        if active_page == "Dashboard":
+        if active_page == "Assessment Center":
+            render_assessment_page()
+        elif active_page == "Admin Console":
+            render_admin_page()
+        elif active_page in ("Target Role Selection", "Target Role"):
+            render_target_role_page()
+        elif active_page == "Detailed Skill Assessment":
+            _render_detailed_skill_assessment_stage()
+        elif active_page == "Dashboard":
             render_dashboard_page()
-        elif active_page in ("Employee Profile", "My Profile"):
+        elif active_page in ("Employee Profile", "My Profile", "Profile"):
             render_profile_page()
         elif active_page == "Resume Builder":
             render_resume_builder_page()
-        elif active_page == "Skills & Goals":
+        elif active_page in ("Skills & Goals", "Goals & Learning", "Assigned Goals"):
             render_skills_goals_page()
         elif active_page == "Career Development":
             render_career_development_page()

@@ -1099,7 +1099,7 @@ def get_dark_theme_css() -> str:
     @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
     section[data-testid="stSidebar"],
-    section[data-testid="stSidebar"] * {
+    section[data-testid="stSidebar"] *:not([data-testid="stIconMaterial"]):not([class*="material"]):not([class*="symbol"]) {
         font-family: 'Poppins', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
 
@@ -1113,15 +1113,20 @@ def get_dark_theme_css() -> str:
         max-width: 290px !important;
         width: 290px !important;
         transition: min-width 0.28s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.28s cubic-bezier(0.4, 0, 0.2, 1), width 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        overflow-y: auto !important;
     }
 
-    section[data-testid="stSidebar"] .block-container {
+    section[data-testid="stSidebar"] .block-container,
+    section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
         padding-top: 1rem !important;
         padding-left: 0.95rem !important;
         padding-right: 0.95rem !important;
-        padding-bottom: 2rem !important;
+        padding-bottom: 3.5rem !important;
         max-width: 290px !important;
         box-sizing: border-box !important;
+        overflow-y: auto !important;
+        scrollbar-width: thin !important;
+        scrollbar-color: rgba(0, 210, 255, 0.3) transparent !important;
     }
 
     .ts-sidebar-brand {
@@ -1135,10 +1140,13 @@ def get_dark_theme_css() -> str:
     }
 
     /* Collapse / Expand Toggle Buttons with Lucide panel-left-close & panel-left-open */
-    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_collapse"],
+    section[data-testid="stSidebar"] div.st-key-btn_sidebar_collapse button,
+    section[data-testid="stSidebar"] div[class*="st-key-btn_sidebar_collapse"] button,
+    section[data-testid="stSidebar"] .ts-collapse-btn-anchor ~ div.stButton button,
     section[data-testid="stSidebar"] div:has(> .ts-collapse-btn-anchor) div.stButton button,
     section[data-testid="stSidebar"] div[data-testid="column"]:last-child div.stButton button {
         background: #161A29 !important;
+        background-color: #161A29 !important;
         border: 1px solid rgba(0, 210, 255, 0.25) !important;
         border-radius: 8px !important;
         color: transparent !important;
@@ -1149,30 +1157,46 @@ def get_dark_theme_css() -> str:
         width: 100% !important;
         background-repeat: no-repeat !important;
         background-position: center !important;
-        background-size: 20px 20px !important;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='m16 15-3-3 3-3'/%3E%3C/svg%3E") !important;
+        background-size: 21px 21px !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='m16 15-3-3 3-3'/%3E%3C/svg%3E") !important;
         transition: all 0.2s ease !important;
         cursor: pointer !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        box-sizing: border-box !important;
     }
-    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_collapse"]:hover,
+    section[data-testid="stSidebar"] div.st-key-btn_sidebar_collapse button:hover,
+    section[data-testid="stSidebar"] div[class*="st-key-btn_sidebar_collapse"] button:hover,
+    section[data-testid="stSidebar"] .ts-collapse-btn-anchor ~ div.stButton button:hover,
     section[data-testid="stSidebar"] div:has(> .ts-collapse-btn-anchor) div.stButton button:hover,
     section[data-testid="stSidebar"] div[data-testid="column"]:last-child div.stButton button:hover {
         background-color: rgba(0, 210, 255, 0.15) !important;
         border-color: #00D2FF !important;
-        box-shadow: 0 0 10px rgba(0, 210, 255, 0.3) !important;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='m16 15-3-3 3-3'/%3E%3C/svg%3E") !important;
+        box-shadow: 0 0 10px rgba(0, 210, 255, 0.35) !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='m16 15-3-3 3-3'/%3E%3C/svg%3E") !important;
     }
-    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_collapse"] p,
+    section[data-testid="stSidebar"] div.st-key-btn_sidebar_collapse button p,
+    section[data-testid="stSidebar"] div[class*="st-key-btn_sidebar_collapse"] button p,
+    section[data-testid="stSidebar"] div.st-key-btn_sidebar_collapse button div,
+    section[data-testid="stSidebar"] div[class*="st-key-btn_sidebar_collapse"] button div,
+    section[data-testid="stSidebar"] .ts-collapse-btn-anchor ~ div.stButton button p,
     section[data-testid="stSidebar"] div:has(> .ts-collapse-btn-anchor) div.stButton button p,
     section[data-testid="stSidebar"] div[data-testid="column"]:last-child div.stButton button p {
         display: none !important;
         font-size: 0 !important;
         visibility: hidden !important;
+        width: 0 !important;
+        height: 0 !important;
+        overflow: hidden !important;
     }
 
-    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_expand"],
+    section[data-testid="stSidebar"] div.st-key-btn_sidebar_expand button,
+    section[data-testid="stSidebar"] div[class*="st-key-btn_sidebar_expand"] button,
+    section[data-testid="stSidebar"] .ts-expand-btn-anchor ~ div.stButton button,
     section[data-testid="stSidebar"] div:has(> .ts-expand-btn-anchor) div.stButton button {
         background: #161A29 !important;
+        background-color: #161A29 !important;
         border: 1px solid rgba(0, 210, 255, 0.25) !important;
         border-radius: 8px !important;
         color: transparent !important;
@@ -1183,23 +1207,36 @@ def get_dark_theme_css() -> str:
         width: 100% !important;
         background-repeat: no-repeat !important;
         background-position: center !important;
-        background-size: 20px 20px !important;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='m14 9 3 3-3 3'/%3E%3C/svg%3E") !important;
+        background-size: 21px 21px !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='m14 9 3 3-3 3'/%3E%3C/svg%3E") !important;
         transition: all 0.2s ease !important;
         cursor: pointer !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        box-sizing: border-box !important;
     }
-    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_expand"]:hover,
+    section[data-testid="stSidebar"] div.st-key-btn_sidebar_expand button:hover,
+    section[data-testid="stSidebar"] div[class*="st-key-btn_sidebar_expand"] button:hover,
+    section[data-testid="stSidebar"] .ts-expand-btn-anchor ~ div.stButton button:hover,
     section[data-testid="stSidebar"] div:has(> .ts-expand-btn-anchor) div.stButton button:hover {
         background-color: rgba(0, 210, 255, 0.15) !important;
         border-color: #00D2FF !important;
-        box-shadow: 0 0 10px rgba(0, 210, 255, 0.3) !important;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='m14 9 3 3-3 3'/%3E%3C/svg%3E") !important;
+        box-shadow: 0 0 10px rgba(0, 210, 255, 0.35) !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='m14 9 3 3-3 3'/%3E%3C/svg%3E") !important;
     }
-    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_expand"] p,
+    section[data-testid="stSidebar"] div.st-key-btn_sidebar_expand button p,
+    section[data-testid="stSidebar"] div[class*="st-key-btn_sidebar_expand"] button p,
+    section[data-testid="stSidebar"] div.st-key-btn_sidebar_expand button div,
+    section[data-testid="stSidebar"] div[class*="st-key-btn_sidebar_expand"] button div,
+    section[data-testid="stSidebar"] .ts-expand-btn-anchor ~ div.stButton button p,
     section[data-testid="stSidebar"] div:has(> .ts-expand-btn-anchor) div.stButton button p {
         display: none !important;
         font-size: 0 !important;
         visibility: hidden !important;
+        width: 0 !important;
+        height: 0 !important;
+        overflow: hidden !important;
     }
 
     /* Sidebar Search Input (Compact dark input with teal focus glow) */
@@ -1339,27 +1376,35 @@ def get_dark_theme_css() -> str:
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='5'/%3E%3Cpath d='M20 21a8 8 0 0 0-16 0'/%3E%3C/svg%3E") !important;
     }
 
-    /* 3. Skills & Goals: Lucide target */
+    /* 3. Target Role Selection: Lucide crosshair */
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(3) label::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="2"])::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"])::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Target"])::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(3)::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='22' x2='18' y1='12' y2='12'/%3E%3Cline x1='6' x2='2' y1='12' y2='12'/%3E%3Cline x1='12' x2='12' y1='6' y2='2'/%3E%3Cline x1='12' x2='12' y1='22' y2='18'/%3E%3C/svg%3E") !important;
+    }
+
+    /* 4. Skills & Goals: Lucide target */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(4) label::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="3"])::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"])::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(4)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E") !important;
     }
 
-    /* 4. Resume Builder: Lucide file-user */
-    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(4) label::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="3"])::before,
+    /* 5. Resume Builder: Lucide file-user */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5) label::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="4"])::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"])::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(4)::before {
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(5)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3Cpath d='M15 18a3 3 0 0 0-6 0'/%3E%3C/svg%3E") !important;
     }
 
-    /* 5. Career Development: Lucide trending-up */
-    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5) label::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="4"])::before,
+    /* 6. Career Development: Lucide trending-up */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6) label::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="5"])::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Career"])::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(5)::before {
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(6)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 7 13.5 15.5 8.5 10.5 2 17'/%3E%3Cpolyline points='16 7 22 7 22 13'/%3E%3C/svg%3E") !important;
     }
 
@@ -1392,22 +1437,30 @@ def get_dark_theme_css() -> str:
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(3)[data-selected="true"] label::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"]:nth-of-type(3)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="2"]:checked)::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"]:checked)::before {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E") !important;
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Target"]:checked)::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='22' x2='18' y1='12' y2='12'/%3E%3Cline x1='6' x2='2' y1='12' y2='12'/%3E%3Cline x1='12' x2='12' y1='6' y2='2'/%3E%3Cline x1='12' x2='12' y1='22' y2='18'/%3E%3C/svg%3E") !important;
     }
 
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(4) label:hover::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(4)[data-selected="true"] label::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"]:nth-of-type(4)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="3"]:checked)::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"]:checked)::before {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3Cpath d='M15 18a3 3 0 0 0-6 0'/%3E%3C/svg%3E") !important;
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"]:checked)::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E") !important;
     }
 
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5) label:hover::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5)[data-selected="true"] label::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"]:nth-of-type(5)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="4"]:checked)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"]:checked)::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3Cpath d='M15 18a3 3 0 0 0-6 0'/%3E%3C/svg%3E") !important;
+    }
+
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6) label:hover::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6)[data-selected="true"] label::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"]:nth-of-type(6)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="5"]:checked)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Career"]:checked)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 7 13.5 15.5 8.5 10.5 2 17'/%3E%3Cpolyline points='16 7 22 7 22 13'/%3E%3C/svg%3E") !important;
     }
@@ -1547,27 +1600,48 @@ def get_dark_theme_css() -> str:
     section[data-testid="stSidebar"] div[data-testid="stPopover"] {
         margin-bottom: 0.65rem !important;
         width: 100% !important;
+        box-sizing: border-box !important;
     }
 
     section[data-testid="stSidebar"] div[data-testid="stPopover"] > button {
         background: #161A29 !important;
+        background-color: #161A29 !important;
         border: 1px solid rgba(0, 210, 255, 0.22) !important;
         color: #CBD5E1 !important;
         border-radius: 8px !important;
-        font-size: 0.84rem !important;
+        font-size: 0.86rem !important;
         font-weight: 600 !important;
-        padding: 0.45rem 0.85rem !important;
-        min-height: 38px !important;
-        height: 38px !important;
+        padding: 0.5rem 0.85rem !important;
+        min-height: 40px !important;
+        height: 40px !important;
         transition: all 0.2s ease !important;
         display: flex !important;
+        flex-direction: row !important;
         align-items: center !important;
         justify-content: flex-start !important;
-        gap: 0.5rem !important;
+        gap: 0.65rem !important;
         width: 100% !important;
+        max-width: 100% !important;
         box-sizing: border-box !important;
+        overflow: hidden !important;
+        position: relative !important;
     }
 
+    /* Inner flex row container if present */
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button > div:not([data-testid="stMarkdownContainer"]) {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        width: 100% !important;
+        gap: 0.65rem !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
+        border: none !important;
+    }
+
+    /* Properly Rendered Lucide Settings outline icon on ::before */
     section[data-testid="stSidebar"] div[data-testid="stPopover"] > button::before {
         content: "" !important;
         display: inline-block !important;
@@ -1577,32 +1651,103 @@ def get_dark_theme_css() -> str:
         background-repeat: no-repeat !important;
         background-position: center !important;
         background-size: contain !important;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") !important;
         flex-shrink: 0 !important;
+        transition: all 0.2s ease !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:hover::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") !important;
     }
 
+    /* Account Settings label text container: horizontally aligned with consistent spacing */
     section[data-testid="stSidebar"] div[data-testid="stPopover"] > button [data-testid="stMarkdownContainer"] {
         flex: 1 !important;
         text-align: left !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 1.2 !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button [data-testid="stMarkdownContainer"] p {
+        font-family: 'Poppins', 'Inter', sans-serif !important;
+        font-size: 0.86rem !important;
+        font-weight: 600 !important;
+        color: #CBD5E1 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        transition: color 0.2s ease !important;
     }
 
-    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button svg,
-    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button [data-testid="stIconMaterial"],
-    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button span[class*="material"] {
+    /* Separate Lucide chevron-down icon positioned cleanly on the right */
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button::after {
+        content: "" !important;
+        display: inline-block !important;
+        width: 16px !important;
+        height: 16px !important;
+        min-width: 16px !important;
         margin-left: auto !important;
+        background-repeat: no-repeat !important;
+        background-position: center !important;
+        background-size: contain !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
         flex-shrink: 0 !important;
-        width: 18px !important;
-        height: 18px !important;
-        color: #00D2FF !important;
+        transition: transform 0.25s ease, background-image 0.2s ease !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:hover::after {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button[aria-expanded="true"]::after {
+        transform: rotate(180deg) !important;
+    }
+
+    /* TOTAL ELIMINATION of expand_more text and unstyled Material icon text */
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button [data-testid="stMarkdownContainer"] ~ *,
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button div > [data-testid="stMarkdownContainer"] ~ *,
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button [data-testid="stIconMaterial"],
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button span[class*="material"],
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button span[class*="symbol"],
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button span:not([data-testid="stMarkdownContainer"] *),
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button div[class*="icon"],
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button svg {
+        display: none !important;
+        font-size: 0 !important;
+        line-height: 0 !important;
+        width: 0 !important;
+        height: 0 !important;
+        max-width: 0 !important;
+        max-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+        position: absolute !important;
+        left: -9999px !important;
+        color: transparent !important;
+        text-indent: -99999px !important;
     }
 
     section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:hover {
         border-color: #00D2FF !important;
+        box-shadow: 0 0 12px rgba(0, 210, 255, 0.3) !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:hover [data-testid="stMarkdownContainer"] p {
         color: #FFFFFF !important;
-        box-shadow: 0 0 10px rgba(0, 210, 255, 0.25) !important;
+    }
+
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:hover {
+        border-color: #00D2FF !important;
+        box-shadow: 0 0 12px rgba(0, 210, 255, 0.3) !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:hover [data-testid="stMarkdownContainer"] p {
+        color: #FFFFFF !important;
     }
 
     /* Mobile Responsive Drawer Safeguards */
@@ -1789,9 +1934,12 @@ def get_dark_theme_css() -> str:
         background: #1B2032 !important;
         background-color: #1B2032 !important;
         color: #FFFFFF !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        border: 1px solid rgba(0, 210, 255, 0.35) !important;
         border-radius: 14px !important;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7) !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8), 0 0 16px rgba(0, 210, 255, 0.25) !important;
+        max-height: calc(100vh - 120px) !important;
+        overflow-y: auto !important;
+        z-index: 9999999 !important;
     }
 
     /* 7. Action Buttons (Clean Pink-to-Magenta Gradient Background #FF2A75, White Text, Rounded Corners, Glow) */

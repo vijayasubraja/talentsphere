@@ -10,6 +10,7 @@ import os
 import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
+import services.core
 from components.cards import (
     render_html,
     render_section_header,
@@ -21,9 +22,52 @@ from components.cards import (
 
 def render_career_development_page() -> None:
     """Renders the comprehensive Career Development and Progression view in dark mode."""
+    uid = st.session_state.get("user_id")
+    if not uid:
+        demo = services.core.get_user_by_email("eleanor.vance@talentsphere.io")
+        uid = demo["id"] if demo else 1
+
+    saved_tr = services.core.get_target_role(uid) or {}
     employee = st.session_state.get("employee", {})
     career_target = st.session_state.get("career_target", {})
-    competencies = career_target.get("competencies", [])
+
+    if saved_tr:
+        if saved_tr.get("target_role"):
+            career_target["target_role"] = saved_tr["target_role"]
+        if saved_tr.get("target_department"):
+            career_target["target_department"] = saved_tr["target_department"]
+        if saved_tr.get("current_designation"):
+            career_target["current_role"] = saved_tr["current_designation"]
+        elif employee.get("job_title"):
+            career_target["current_role"] = employee.get("job_title")
+        if saved_tr.get("target_career_level"):
+            career_target["target_timeline"] = saved_tr.get("target_career_level")
+
+    # Dynamic Competency Evaluations & Gaps from SQLite
+    db_evals = services.core.get_user_skill_evaluations(uid)
+    db_gaps = {g["skill_name"].lower(): g for g in services.core.get_user_skill_gaps(uid)}
+
+    if db_evals:
+        dynamic_comp = []
+        for ev in db_evals:
+            s_name = ev.get("skill_name", "Skill")
+            cur_sc = int(ev.get("score_percent", 0))
+            gap_item = db_gaps.get(s_name.lower())
+            req_sc = int(gap_item.get("benchmark_score", 80)) if gap_item else 80
+            dynamic_comp.append({
+                "skill": s_name,
+                "current_score": cur_sc,
+                "required_score": req_sc,
+                "gap": max(0, req_sc - cur_sc),
+                "status": "Strength" if cur_sc >= req_sc else "Gap",
+            })
+        competencies = dynamic_comp
+        readiness = int(sum(c["current_score"] for c in dynamic_comp) / max(1, len(dynamic_comp)))
+        career_target["overall_readiness"] = readiness
+    else:
+        competencies = career_target.get("competencies", [])
+        readiness = career_target.get("overall_readiness", 68)
+
     activities = career_target.get("suggested_activities", [])
     milestones = career_target.get("learning_milestones", [])
 
@@ -52,6 +96,10 @@ Target Department: <strong style="color: #FFFFFF;">{career_target.get('target_de
 <div style="background: #1B2032; border-left: 3px solid #00D2FF; padding: 0.85rem 1.1rem; font-size: 0.9rem; color: #E2E8F0; line-height: 1.55; border-radius: 0 10px 10px 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);">
 {career_target.get('role_description')}
 </div>""")
+            render_html("""<div style="height: 8px;"></div>""")
+            if st.button("🎯 Change Target Role & Track", key="btn_career_edit_target_role", use_container_width=False):
+                st.session_state["current_page"] = "Target Role Selection"
+                st.rerun()
 
         with col_t2:
             render_html("""<div style="height: 12px;"></div>""")
@@ -63,13 +111,30 @@ Target Department: <strong style="color: #FFFFFF;">{career_target.get('target_de
 </div>""")
             render_progress_bar("Overall Progression", readiness, color_scheme="cyan")
 
+            # ReportLab PDF Career Growth Dossier Download Trigger
+            render_html("""<div style="height: 10px;"></div>""")
+            try:
+                report_pdf = services.core.get_user_career_report_pdf(uid)
+                clean_emp_name = str(employee.get("name", "Employee")).replace(" ", "_")
+                st.download_button(
+                    label="📄 Download Career PDF",
+                    data=report_pdf,
+                    file_name=f"TalentSphere_Career_Report_{clean_emp_name}.pdf",
+                    mime="application/pdf",
+                    key="btn_dl_career_report_pdf",
+                    use_container_width=True,
+                    type="primary",
+                )
+            except Exception as exc:
+                services.core.logger.warning("Could not compile career report PDF: %s", exc)
+
     render_html("""<div style="height: 14px;"></div>""")
 
     # 2. Competency Benchmark & Gap Analysis Chart
     with st.container(border=True):
         render_section_header(
             title="Competency Gap Analysis vs. Target Role Requirements",
-            subtitle="Comparison of your current verified skill proficiency against the required threshold for Principal Architect.",
+            subtitle=f"Comparison of your current verified skill proficiency against the required threshold for {career_target.get('target_role', 'Target Role')}.",
             badge_text="Calibrated Benchmark",
             badge_type="teal",
         )

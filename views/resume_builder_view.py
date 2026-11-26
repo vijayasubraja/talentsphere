@@ -3273,28 +3273,16 @@ def render_resume_builder_page() -> None:
             )
 
             uploaded_file = st.file_uploader(
-                "Upload Resume Document (PDF or DOCX)",
-                type=["pdf", "docx"],
+                "Upload Resume Document (PDF, DOCX, or TXT)",
+                type=["pdf", "docx", "txt"],
                 key="resume_uploader_input",
-                help="Accepts standard single or multi-page resumes in PDF or Word DOCX format.",
+                help="Accepts standard single or multi-page resumes in PDF, Word DOCX, or plain text format.",
             )
 
             if uploaded_file:
                 extracted_text = ""
                 try:
-                    if uploaded_file.name.lower().endswith(".pdf"):
-                        if PdfReader:
-                            reader = PdfReader(uploaded_file)
-                            extracted_text = "\n".join(page.extract_text() or "" for page in reader.pages)
-                        else:
-                            st.error("pypdf library not available in runtime environment.")
-                    else:
-                        if Document:
-                            doc = Document(uploaded_file)
-                            extracted_text = "\n".join(p.text for p in doc.paragraphs if p.text)
-                        else:
-                            st.error("python-docx library not available in runtime environment.")
-
+                    extracted_text = services.core.extract_resume_text(uploaded_file, uploaded_file.name)
                     if extracted_text.strip():
                         st.session_state["extracted_resume_text"] = extracted_text.strip()
                         st.success(f"Successfully extracted {len(extracted_text.split())} words from {uploaded_file.name}!")

@@ -26,7 +26,7 @@ APP_PATH = str(Path(__file__).parent.parent / "app.py")
 
 
 def test_criteria_1_to_5_page_section_order():
-    """Verify Section A -> Section B -> Section C (Task Management) -> Section D (Challenges & Support) -> Section E (Overall Work Progress) -> Suggestions last."""
+    """Verify Section A -> Section B -> Section C (Task Management) -> Section D (Challenges & Support) -> Section E (Overall Work Progress) -> Section F (Resume), and Suggestions moved to Dashboard."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = 1
@@ -41,7 +41,7 @@ def test_criteria_1_to_5_page_section_order():
     pos_c = all_html.find("Section C: Task Management")
     pos_d = all_html.find("Section D: Challenges & Support")
     pos_e = all_html.find("Section E: Overall Work Progress")
-    pos_sug = all_html.find("Suggestions & Improvements")
+    pos_f = all_html.find("Section F: Resume Ingestion & Profile Completeness")
 
     # 1. Section A appears first
     assert pos_a != -1, "Section A: Employee Details must be present"
@@ -61,17 +61,27 @@ def test_criteria_1_to_5_page_section_order():
     assert pos_e != -1, "Section E: Overall Work Progress must be rendered"
     assert pos_d < pos_e, "Section E must appear after Section D"
 
-    # 6. Suggestions & Improvements appears at the bottom
-    assert pos_sug != -1, "Suggestions & Improvements must be present"
-    assert pos_e < pos_sug, "Suggestions & Improvements must appear after Section E"
+    # 6. Section F appears after Section E
+    assert pos_f != -1, "Section F: Resume Ingestion & Profile Completeness must be rendered"
+    assert pos_e < pos_f, "Section F must appear after Section E"
 
-    # Profile Progress Dashboard is converted to Employee Work Progress
+    # 7. Suggestions & Improvements was moved to Dashboard (removed from Profile)
+    assert "Suggestions & Improvements" not in all_html, "Suggestions & Improvements must be removed from Profile and moved to Dashboard"
+
+    # Employee Work Progress is rendered
     assert "Employee Work Progress:" in all_html, "Employee Work Progress dashboard must be present"
     assert "Overall Work Completion Rate" in all_html, "Main Overall Work Completion Rate bar must be preserved"
     assert "Task Completion Summary" in all_html, "Task Completion Summary must be displayed"
 
-    # Verify no duplicate Suggestions & Improvements header
-    assert all_html.count("Suggestions & Improvements") == 1, "Suggestions & Improvements should not be duplicated"
+    # Switch to Dashboard and confirm Suggestions & Improvements is rendered as Section E
+    at_dash = AppTest.from_file(APP_PATH, default_timeout=30)
+    at_dash.session_state["is_authenticated"] = True
+    at_dash.session_state["user_id"] = 1
+    at_dash.session_state["current_page"] = "Dashboard"
+    at_dash.run()
+    assert not at_dash.exception
+    dash_html = " ".join([m.value for m in at_dash.html])
+    assert "Suggestions & Notifications" in dash_html or "Suggestions & Improvements" in dash_html
 
 
 def test_criteria_3_and_4_sequential_sections_and_edit_tabs():
@@ -180,11 +190,11 @@ def test_criteria_10_dynamic_progress_summary_values():
         "years_experience": 1.0,
     })
 
-    # Test via AppTest
+    # Test via AppTest on Dashboard where Suggestions now resides
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = uid
-    at.session_state["current_page"] = "Employee Profile"
+    at.session_state["current_page"] = "Dashboard"
     at.run()
     assert not at.exception
 
@@ -279,7 +289,7 @@ def test_suggestion_cards_no_recommended_next_step_and_topic_progress_bars():
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = uid
-    at.session_state["current_page"] = "Employee Profile"
+    at.session_state["current_page"] = "Dashboard"
     at.run()
     assert not at.exception
 

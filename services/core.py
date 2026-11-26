@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import io
 import json
 import logging
 import os
+import re
 import secrets
 import smtplib
 import sqlite3
@@ -14,6 +16,16 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
 from typing import Any
+
+try:
+    from pypdf import PdfReader
+except ImportError:
+    PdfReader = None
+
+try:
+    from docx import Document
+except ImportError:
+    Document = None
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +114,125 @@ def init_db() -> None:
             updated_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_employee_tasks_user_id ON employee_tasks(user_id);
+
+        -- Performance Assessment & Automated Development Tables
+        CREATE TABLE IF NOT EXISTS assessment_questions(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            skill TEXT NOT NULL,
+            question_text TEXT NOT NULL,
+            question_type TEXT NOT NULL,
+            options_json TEXT NOT NULL,
+            correct_answer TEXT NOT NULL,
+            explanation TEXT DEFAULT '',
+            difficulty TEXT DEFAULT 'Intermediate'
+        );
+        CREATE INDEX IF NOT EXISTS idx_assessment_questions_cat ON assessment_questions(category);
+
+        CREATE TABLE IF NOT EXISTS assessment_attempts(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            assessment_type TEXT NOT NULL DEFAULT 'initial',
+            target_skill TEXT DEFAULT 'Comprehensive',
+            total_score INTEGER NOT NULL,
+            max_score INTEGER NOT NULL,
+            percentage REAL NOT NULL,
+            performance_level TEXT NOT NULL,
+            category_scores_json TEXT NOT NULL,
+            strengths_json TEXT NOT NULL,
+            weaknesses_json TEXT NOT NULL,
+            completed_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_assessment_attempts_uid ON assessment_attempts(user_id);
+
+        CREATE TABLE IF NOT EXISTS assessment_answers(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            attempt_id INTEGER NOT NULL REFERENCES assessment_attempts(id) ON DELETE CASCADE,
+            question_id INTEGER NOT NULL REFERENCES assessment_questions(id) ON DELETE CASCADE,
+            selected_answer TEXT NOT NULL,
+            is_correct INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_assessment_answers_att ON assessment_answers(attempt_id);
+
+        CREATE TABLE IF NOT EXISTS employee_skill_evaluations(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            skill_name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            score_percent REAL NOT NULL,
+            proficiency_level TEXT NOT NULL,
+            status TEXT NOT NULL,
+            evaluated_at TEXT NOT NULL,
+            UNIQUE(user_id, skill_name)
+        );
+        CREATE INDEX IF NOT EXISTS idx_employee_skill_eval_uid ON employee_skill_evaluations(user_id);
+
+        CREATE TABLE IF NOT EXISTS skill_gaps(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            skill_name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            current_score REAL NOT NULL,
+            benchmark_score REAL NOT NULL DEFAULT 80.0,
+            gap_score REAL NOT NULL,
+            priority TEXT NOT NULL DEFAULT 'High',
+            status TEXT NOT NULL DEFAULT 'Open',
+            updated_at TEXT NOT NULL,
+            UNIQUE(user_id, skill_name)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skill_gaps_uid ON skill_gaps(user_id);
+
+        CREATE TABLE IF NOT EXISTS auto_goals(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            skill_name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            description TEXT NOT NULL,
+            recommended_activities_json TEXT NOT NULL,
+            target_score REAL NOT NULL DEFAULT 85.0,
+            current_score REAL NOT NULL DEFAULT 0.0,
+            status TEXT NOT NULL DEFAULT 'Assigned',
+            progress_percent INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_auto_goals_uid ON auto_goals(user_id);
+
+        CREATE TABLE IF NOT EXISTS learning_recommendations(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            skill_name TEXT NOT NULL,
+            title TEXT NOT NULL,
+            resource_type TEXT NOT NULL,
+            description TEXT NOT NULL,
+            url TEXT DEFAULT '',
+            is_completed INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_learning_rec_uid ON learning_recommendations(user_id);
+
+        CREATE TABLE IF NOT EXISTS user_target_roles(
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            employment_status TEXT NOT NULL DEFAULT '',
+            current_department TEXT NOT NULL DEFAULT '',
+            current_designation TEXT DEFAULT '',
+            total_experience TEXT NOT NULL DEFAULT '',
+            current_organization TEXT DEFAULT '',
+            target_department TEXT NOT NULL DEFAULT '',
+            target_role TEXT NOT NULL DEFAULT '',
+            target_career_level TEXT NOT NULL DEFAULT '',
+            preferred_industry TEXT NOT NULL DEFAULT '',
+            preferred_work_mode TEXT NOT NULL DEFAULT '',
+            career_goal TEXT NOT NULL DEFAULT '',
+            short_term_goal TEXT DEFAULT '',
+            long_term_goal TEXT DEFAULT '',
+            achievement_timeline TEXT DEFAULT '6 Months',
+            required_skills TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_user_target_roles_uid ON user_target_roles(user_id);
         """)
         demo_user = db.execute("SELECT id FROM users WHERE email='eleanor.vance@talentsphere.io'").fetchone()
         if not demo_user:
@@ -318,6 +449,488 @@ def init_db() -> None:
             except Exception as exc:
                 logger.warning("Could not seed demo employee tasks: %s", exc)
 
+        # Seed Eleanor Vance target role if absent
+        tgt_check = db.execute("SELECT user_id FROM user_target_roles WHERE user_id=?", (demo_uid,)).fetchone()
+        if not tgt_check:
+            try:
+                db.execute("""
+                    INSERT OR REPLACE INTO user_target_roles(
+                        user_id, employment_status, current_department, current_designation,
+                        total_experience, current_organization, target_department, target_role,
+                        target_career_level, preferred_industry, preferred_work_mode,
+                        career_goal, short_term_goal, long_term_goal, created_at, updated_at
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """, (
+                    demo_uid,
+                    "Employed",
+                    "IT",
+                    "Senior Cloud & DevOps Engineer",
+                    "5–10 years",
+                    "TalentSphere Platforms Inc.",
+                    "IT",
+                    "Lead Systems Architect",
+                    "Leadership",
+                    "IT",
+                    "Hybrid",
+                    "Transition to Principal Cloud Systems Architect by driving cloud infrastructure strategy, technical governance, and cross-team alignment.",
+                    "Finalize ArgoCD automated blue/green canary rollouts and automated daily Terraform drift detection.",
+                    "Achieve ISO-27001 compliance for all platform infrastructure and transition core workloads to multi-cloud active-active architecture.",
+                    datetime.now().isoformat(),
+                    datetime.now().isoformat(),
+                ))
+            except Exception as exc:
+                logger.warning("Could not seed demo target role: %s", exc)
+
+        # Phase 2 Safe Migrations: ensure columns exist in existing tables
+        tgt_cols = [r["name"] for r in db.execute("PRAGMA table_info(user_target_roles)").fetchall()]
+        if "achievement_timeline" not in tgt_cols:
+            db.execute("ALTER TABLE user_target_roles ADD COLUMN achievement_timeline TEXT DEFAULT '6 Months'")
+        if "required_skills" not in tgt_cols:
+            db.execute("ALTER TABLE user_target_roles ADD COLUMN required_skills TEXT DEFAULT ''")
+
+        progress_cols = [r["name"] for r in db.execute("PRAGMA table_info(progress)").fetchall()]
+        if "goal_type" not in progress_cols:
+            db.execute("ALTER TABLE progress ADD COLUMN goal_type TEXT DEFAULT 'Short-Term'")
+        if "target_date" not in progress_cols:
+            db.execute("ALTER TABLE progress ADD COLUMN target_date TEXT DEFAULT ''")
+        if "description" not in progress_cols:
+            db.execute("ALTER TABLE progress ADD COLUMN description TEXT DEFAULT ''")
+
+        skills_cols = [r["name"] for r in db.execute("PRAGMA table_info(skills)").fetchall()]
+        if "progress" not in skills_cols:
+            db.execute("ALTER TABLE skills ADD COLUMN progress INTEGER DEFAULT 50")
+
+        assessments_cols = [r["name"] for r in db.execute("PRAGMA table_info(assessments)").fetchall()]
+        if "notes" not in assessments_cols:
+            db.execute("ALTER TABLE assessments ADD COLUMN notes TEXT DEFAULT ''")
+
+        # Seed demo goals in progress table if empty
+        existing_goals = db.execute(
+            "SELECT COUNT(*) as cnt FROM progress WHERE user_id=? AND goal_type IS NOT NULL AND goal_type != ''",
+            (demo_uid,)
+        ).fetchone()["cnt"]
+        if existing_goals == 0:
+            try:
+                from data.sample_data import SAMPLE_GOALS
+                for g in SAMPLE_GOALS:
+                    db.execute(
+                        """INSERT OR IGNORE INTO progress(user_id, item, percent, status, updated_at, goal_type, target_date, description)
+                           VALUES(?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (demo_uid, g["title"], g["progress"], g["status"], datetime.now().isoformat(), g["type"], g["target_date"], g["description"])
+                    )
+            except Exception as exc:
+                logger.warning("Could not seed demo goals: %s", exc)
+
+        # Seed demo assessments if empty
+        existing_assessments = db.execute("SELECT COUNT(*) as cnt FROM assessments WHERE user_id=?", (demo_uid,)).fetchone()["cnt"]
+        if existing_assessments == 0:
+            baseline_assessments = [
+                ("Cloud & Infrastructure", 85, "Enterprise cloud architecture and distributed cluster deployment."),
+                ("DevOps & Tooling", 80, "CI/CD orchestration, automated testing, and infrastructure-as-code."),
+                ("Architecture & Strategy", 75, "System design, microservices scalability, and governance."),
+                ("Software Engineering", 75, "Backend microservices, REST APIs, and database engineering."),
+                ("Leadership & Communication", 70, "Cross-functional squad leadership and stakeholder communication."),
+            ]
+            for cat, sc, note in baseline_assessments:
+                db.execute(
+                    "INSERT INTO assessments(user_id, category, score, created_at, notes) VALUES(?,?,?,?,?)",
+                    (demo_uid, cat, sc, datetime.now().isoformat(), note)
+                )
+
+        # Smart Platform Performance Migrations: users table
+        users_cols = [r["name"] for r in db.execute("PRAGMA table_info(users)").fetchall()]
+        if "role" not in users_cols:
+            db.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'employee'")
+        if "assessment_status" not in users_cols:
+            db.execute("ALTER TABLE users ADD COLUMN assessment_status TEXT DEFAULT 'pending'")
+        if "current_level" not in users_cols:
+            db.execute("ALTER TABLE users ADD COLUMN current_level TEXT DEFAULT 'Not Assessed'")
+        if "registration_source" not in users_cols:
+            db.execute("ALTER TABLE users ADD COLUMN registration_source TEXT DEFAULT 'dataset'")
+        if "initial_assessment_required" not in users_cols:
+            db.execute("ALTER TABLE users ADD COLUMN initial_assessment_required INTEGER DEFAULT 0")
+        if "initial_assessment_completed" not in users_cols:
+            db.execute("ALTER TABLE users ADD COLUMN initial_assessment_completed INTEGER DEFAULT 1")
+        if "assessment_completed_at" not in users_cols:
+            db.execute("ALTER TABLE users ADD COLUMN assessment_completed_at TEXT")
+
+        # In-Progress Assessment Progress Table for Session/Page Refresh Persistence
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS assessment_progress (
+                user_id INTEGER PRIMARY KEY,
+                answers_json TEXT,
+                current_index INTEGER DEFAULT 0,
+                updated_at TEXT,
+                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        """)
+
+        # Ensure all pre-existing dataset users have completed assessment status & no initial assessment required
+        db.execute("""
+            UPDATE users SET 
+                registration_source = 'dataset',
+                initial_assessment_required = 0,
+                initial_assessment_completed = 1,
+                assessment_status = CASE 
+                    WHEN assessment_status IS NULL OR assessment_status = 'pending' THEN 'completed' 
+                    ELSE assessment_status 
+                END
+            WHERE registration_source IS NULL OR registration_source = 'dataset'
+        """)
+
+        # Seed Platform Administrator account if absent
+        admin_user = db.execute("SELECT id FROM users WHERE email='admin@talentsphere.io'").fetchone()
+        if not admin_user:
+            cur = db.execute(
+                "INSERT INTO users(name,email,password_hash,created_at,role,assessment_status,current_level,registration_source,initial_assessment_required,initial_assessment_completed) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                ("Platform Administrator", "admin@talentsphere.io", _password("adminpassword123"), datetime.now().isoformat(), "admin", "completed", "Expert", "dataset", 0, 1)
+            )
+            admin_uid = cur.lastrowid
+            db.execute(
+                "INSERT OR REPLACE INTO profiles(user_id, job_title, department, summary, updated_at) VALUES(?,?,?,?,?)",
+                (admin_uid, "Enterprise Talent Architect", "Executive Operations", "Platform system administrator and talent workforce director.", datetime.now().isoformat())
+            )
+        else:
+            db.execute("UPDATE users SET role='admin', assessment_status='completed', current_level='Expert', registration_source='dataset', initial_assessment_required=0, initial_assessment_completed=1 WHERE id=?", (admin_user["id"],))
+
+        # Ensure Eleanor Vance is marked as completed dataset employee with Intermediate baseline
+        db.execute("""
+            UPDATE users SET 
+                role='employee', 
+                assessment_status='completed', 
+                current_level='Intermediate',
+                registration_source='dataset',
+                initial_assessment_required=0,
+                initial_assessment_completed=1
+            WHERE id=?
+        """, (demo_uid,))
+
+        # Seed Assessment Question Bank with 15 Clean Professional MCQs across 3 Balanced Categories
+        question_bank = [
+            # 1. Technical Skills (Correct: A)
+            (
+                "Technical Skills", "Basic Troubleshooting",
+                "If an essential workplace application freezes and stops responding, what is the best first step to resolve it?",
+                "mcq",
+                json.dumps([
+                    "Force quit the frozen application via Task Manager and restart it",
+                    "Continuously click inside the frozen window until it responds",
+                    "Submit an urgent ticket to IT support before attempting any local action",
+                    "Clear the browser cache and temporary internet files"
+                ]),
+                "Force quit the frozen application via Task Manager and restart it",
+                "Terminating an unresponsive task and relaunching it frees locked memory without requiring a full system reboot.",
+                "Intermediate"
+            ),
+
+            # 2. Communication Skills (Correct: B)
+            (
+                "Communication Skills", "Email Etiquette",
+                "When drafting an email to a client or team regarding an urgent deadline, which subject line is most effective?",
+                "mcq",
+                json.dumps([
+                    "URGENT READ IMMEDIATELY",
+                    "[Action Required] Project Alpha: Milestone Deadline Updated to Nov 15",
+                    "Quick question about the recent discussion we had",
+                    "FYI: General team thoughts and follow-up notes"
+                ]),
+                "[Action Required] Project Alpha: Milestone Deadline Updated to Nov 15",
+                "A descriptive, structured subject line identifies the project, action needed, and deadline at a glance.",
+                "Intermediate"
+            ),
+
+            # 3. Problem Solving and Workplace Skills (Correct: C)
+            (
+                "Problem Solving and Workplace Skills", "Root Cause Analysis",
+                "When an unexpected error occurs during a task, what should you do first?",
+                "mcq",
+                json.dumps([
+                    "Immediately restart the task without checking the error details",
+                    "Change the entire process without investigating the issue",
+                    "Identify the cause of the error before attempting a solution",
+                    "Continue working and ignore the error temporarily"
+                ]),
+                "Identify the cause of the error before attempting a solution",
+                "Investigating the underlying root cause prevents recurring issues and avoids implementing ineffective fixes.",
+                "Intermediate"
+            ),
+
+            # 4. Technical Skills (Correct: D)
+            (
+                "Technical Skills", "Data Handling & Security",
+                "When sharing a sensitive spreadsheet containing confidential customer data with an external partner, what is the safest method?",
+                "mcq",
+                json.dumps([
+                    "Attach the unencrypted spreadsheet directly to a standard email message",
+                    "Copy the spreadsheet data into an open, publicly accessible shared document",
+                    "Save the spreadsheet to a public cloud link that anyone with the link can view",
+                    "Use a password-protected, encrypted link with restricted recipient access"
+                ]),
+                "Use a password-protected, encrypted link with restricted recipient access",
+                "Encrypted access controls and credential verification prevent unauthorized interception and data leaks.",
+                "Intermediate"
+            ),
+
+            # 5. Communication Skills (Correct: A)
+            (
+                "Communication Skills", "Active Listening",
+                "During a project planning meeting, what is the most effective demonstration of active listening?",
+                "mcq",
+                json.dumps([
+                    "Paraphrasing the speaker's main points and asking clarifying questions",
+                    "Waiting quietly while formulating your counter-argument in your head",
+                    "Nodding continuously while checking incoming priority messages on your phone",
+                    "Interjecting immediately to offer your solution before the speaker finishes"
+                ]),
+                "Paraphrasing the speaker's main points and asking clarifying questions",
+                "Paraphrasing and thoughtful clarification confirm comprehension and signal full cognitive engagement.",
+                "Intermediate"
+            ),
+
+            # 6. Problem Solving and Workplace Skills (Correct: B)
+            (
+                "Problem Solving and Workplace Skills", "Task Prioritization",
+                "When faced with multiple urgent requests from different team members, how should you determine what to do first?",
+                "mcq",
+                json.dumps([
+                    "Complete the fastest and easiest task first regardless of business importance",
+                    "Evaluate the business impact and hard deadlines of each request",
+                    "Fulfill requests based strictly on who asked you first (first-come, first-served)",
+                    "Work on all tasks simultaneously by switching between them every few minutes"
+                ]),
+                "Evaluate the business impact and hard deadlines of each request",
+                "Evaluating business impact against non-negotiable delivery dates ensures high-value organizational commitments are met.",
+                "Intermediate"
+            ),
+
+            # 7. Technical Skills (Correct: C)
+            (
+                "Technical Skills", "Digital Collaboration Tools",
+                "Why is it important to use version history when collaborating on shared documents in tools like Google Docs or Microsoft 365?",
+                "mcq",
+                json.dumps([
+                    "It automatically sends a notification email to all company executives on every edit",
+                    "It permanently locks previous versions so they can never be viewed again",
+                    "It allows the team to track edits, see who made changes, and restore prior versions if needed",
+                    "It compresses the document size by removing older paragraphs from the file"
+                ]),
+                "It allows the team to track edits, see who made changes, and restore prior versions if needed",
+                "Version history provides accountability, auditability, and instant rollback protection against accidental deletions.",
+                "Intermediate"
+            ),
+
+            # 8. Communication Skills (Correct: B)
+            (
+                "Communication Skills", "Constructive Feedback",
+                "What is the best approach when providing feedback to a colleague about an area that needs improvement?",
+                "mcq",
+                json.dumps([
+                    "Share the feedback publicly in a group chat to ensure transparency across the team",
+                    "Focus on specific examples and behaviors rather than personal traits in a private setting",
+                    "Keep the comments general so the colleague does not feel singled out",
+                    "Wait for the annual performance review before mentioning any concerns"
+                ]),
+                "Focus on specific examples and behaviors rather than personal traits in a private setting",
+                "Objective behavioral examples shared privately foster psychological safety and actionable growth.",
+                "Intermediate"
+            ),
+
+            # 9. Problem Solving and Workplace Skills (Correct: A)
+            (
+                "Problem Solving and Workplace Skills", "Team Collaboration & Conflict",
+                "When two colleagues strongly disagree on which technical approach to use for a project, what should the team do?",
+                "mcq",
+                json.dumps([
+                    "Compare both approaches against project requirements, constraints, and risks",
+                    "Adopt the approach favored by the person with the most seniority without evaluation",
+                    "Postpone the project indefinitely until both parties reach unanimous personal agreement",
+                    "Split the project in half and have both approaches built in parallel"
+                ]),
+                "Compare both approaches against project requirements, constraints, and risks",
+                "Data-driven objective evaluation against shared constraints defuses subjective disagreement.",
+                "Intermediate"
+            ),
+
+            # 10. Technical Skills (Correct: C)
+            (
+                "Technical Skills", "Information Security & Phishing",
+                "You receive an unexpected email asking you to click a link to verify your corporate login credentials immediately. What should you do?",
+                "mcq",
+                json.dumps([
+                    "Click the link and enter your credentials to avoid account suspension",
+                    "Forward the email to all teammates asking if they also received it",
+                    "Inspect the sender address, avoid clicking the link, and report it to IT security",
+                    "Reply to the email asking the sender to confirm if the message is authentic"
+                ]),
+                "Inspect the sender address, avoid clicking the link, and report it to IT security",
+                "Suspected credential harvesting attacks should never be engaged with; reporting alerts security operations immediately.",
+                "Intermediate"
+            ),
+
+            # 11. Communication Skills (Correct: D)
+            (
+                "Communication Skills", "Meeting Effectiveness",
+                "To ensure that a scheduled team meeting is productive and stays on track, what should the organizer provide?",
+                "mcq",
+                json.dumps([
+                    "An open-ended discussion format with no predetermined agenda",
+                    "A detailed transcript of previous meetings to read aloud during the first 15 minutes",
+                    "An invitation to every employee in the department to maximize attendance",
+                    "A clear agenda distributed in advance with designated goals and time allocations"
+                ]),
+                "A clear agenda distributed in advance with designated goals and time allocations",
+                "Structured agendas align participants on intended outcomes and prevent conversational drift.",
+                "Intermediate"
+            ),
+
+            # 12. Problem Solving and Workplace Skills (Correct: B)
+            (
+                "Problem Solving and Workplace Skills", "Time Management",
+                "What is the primary benefit of breaking a large quarterly project into smaller, weekly milestones?",
+                "mcq",
+                json.dumps([
+                    "It guarantees that the project will be completed with zero revisions or feedback",
+                    "It makes progress trackable, highlights blockers early, and keeps the workload manageable",
+                    "It eliminates the need for status reporting or communication with stakeholders",
+                    "It allows team members to defer all testing until the final week before release"
+                ]),
+                "It makes progress trackable, highlights blockers early, and keeps the workload manageable",
+                "Incremental milestones provide early warning indicators for schedule slippage and reduce overwhelm.",
+                "Intermediate"
+            ),
+
+            # 13. Technical Skills (Correct: A)
+            (
+                "Technical Skills", "File & Data Backup",
+                "Why should important workplace files and project assets be stored in designated cloud storage rather than local desktop folders?",
+                "mcq",
+                json.dumps([
+                    "Cloud storage guarantees automatic synchronization, access control, and recovery if hardware fails",
+                    "Files saved on local desktops are automatically mirrored to all company laptops",
+                    "Local desktop files run faster and cannot be accidentally deleted by the user",
+                    "Cloud storage permanently prevents any file from ever being modified or updated"
+                ]),
+                "Cloud storage guarantees automatic synchronization, access control, and recovery if hardware fails",
+                "Centralized cloud repositories provide fault tolerance, disaster recovery, and automated revision history.",
+                "Intermediate"
+            ),
+
+            # 14. Communication Skills (Correct: C)
+            (
+                "Communication Skills", "Handling Misunderstandings",
+                "If you notice that a coworker misunderstood your written instructions on a shared task, how should you address it?",
+                "mcq",
+                json.dumps([
+                    "Re-send the exact same email with the instructions written in capital letters",
+                    "Complete the task yourself without saying anything to avoid awkwardness",
+                    "Initiate a quick direct conversation to clarify expectations and offer support",
+                    "Notify the coworker's direct supervisor immediately about the misunderstanding"
+                ]),
+                "Initiate a quick direct conversation to clarify expectations and offer support",
+                "High-bandwidth synchronous conversations quickly resolve ambiguities and preserve psychological safety.",
+                "Intermediate"
+            ),
+
+            # 15. Problem Solving and Workplace Skills (Correct: D)
+            (
+                "Problem Solving and Workplace Skills", "Quality & Verification",
+                "Before handing off a completed deliverable to a stakeholder or manager, what step demonstrates professional thoroughness?",
+                "mcq",
+                json.dumps([
+                    "Immediately send the draft and rely on the stakeholder to identify any flaws",
+                    "Archive the original source files so no further revisions can be requested",
+                    "Assume that automated tools caught every error and submit without self-review",
+                    "Review the work against acceptance criteria and verify that all requirements were met"
+                ]),
+                "Review the work against acceptance criteria and verify that all requirements were met",
+                "Disciplined self-verification against initial requirements ensures quality standards are met before review.",
+                "Intermediate"
+            )
+        ]
+
+        # Ensure the 15 clean workplace MCQs across the 3 categories are seeded into the database
+        chk_q = db.execute("SELECT COUNT(*) as cnt, MIN(category) as min_cat FROM assessment_questions").fetchone()
+        if chk_q["cnt"] != 15 or chk_q["min_cat"] not in ("Communication Skills", "Problem Solving and Workplace Skills", "Technical Skills"):
+            db.execute("DELETE FROM assessment_questions")
+            db.executemany("""
+                INSERT INTO assessment_questions(category, skill, question_text, question_type, options_json, correct_answer, explanation, difficulty)
+                VALUES (?,?,?,?,?,?,?,?)
+            """, question_bank)
+
+        # Seed Eleanor's initial assessment attempt, skill evaluations, skill gaps, auto goals, and recommendations if absent
+        init_att = db.execute("SELECT COUNT(*) as cnt FROM assessment_attempts WHERE user_id=?", (demo_uid,)).fetchone()["cnt"]
+        if init_att == 0:
+            cat_scores = {
+                "Technical Skills": 100.0,
+                "Communication Skills": 100.0,
+                "Problem Solving and Workplace Skills": 40.0,
+            }
+            db.execute("""
+                INSERT INTO assessment_attempts(
+                    user_id, assessment_type, target_skill, total_score, max_score, percentage,
+                    performance_level, category_scores_json, strengths_json, weaknesses_json, completed_at
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+            """, (
+                demo_uid, "initial", "Comprehensive", 12, 15, 80.0, "Intermediate",
+                json.dumps(cat_scores),
+                json.dumps(["Technical Skills", "Communication Skills"]),
+                json.dumps(["Problem Solving and Workplace Skills"]),
+                datetime.now().isoformat()
+            ))
+
+            # Seed Skill Evaluations
+            evaluations = [
+                (demo_uid, "Technical Skills", "Technical Skills", 100.0, "Expert", "Strength", datetime.now().isoformat()),
+                (demo_uid, "Communication Skills", "Communication Skills", 100.0, "Expert", "Strength", datetime.now().isoformat()),
+                (demo_uid, "Problem Solving and Workplace Skills", "Problem Solving and Workplace Skills", 40.0, "Beginner", "Needs Improvement", datetime.now().isoformat()),
+            ]
+            db.executemany("""
+                INSERT OR REPLACE INTO employee_skill_evaluations(user_id, skill_name, category, score_percent, proficiency_level, status, evaluated_at)
+                VALUES (?,?,?,?,?,?,?)
+            """, evaluations)
+
+            # Seed Skill Gaps
+            gaps = [
+                (demo_uid, "Problem Solving and Workplace Skills", "Problem Solving and Workplace Skills", 40.0, 80.0, 40.0, "High", "In Progress", datetime.now().isoformat()),
+            ]
+            db.executemany("""
+                INSERT OR REPLACE INTO skill_gaps(user_id, skill_name, category, current_score, benchmark_score, gap_score, priority, status, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?)
+            """, gaps)
+
+            # Seed Automatically Generated Goals
+            auto_goals_seed = [
+                (
+                    demo_uid,
+                    "Improve Problem Solving and Workplace Skills Proficiency",
+                    "Problem Solving and Workplace Skills",
+                    "Problem Solving and Workplace Skills",
+                    "Identified need in structured root cause analysis and task prioritization during initial assessment. Apply milestone planning and decision frameworks.",
+                    json.dumps([
+                        {"activity": "Implement daily priority triage using urgent vs important criteria", "completed": True},
+                        {"activity": "Set measurable milestones for all active tasks and deliverables", "completed": True},
+                        {"activity": "Practice root-cause analysis on unexpected operational errors", "completed": False},
+                        {"activity": "Take the Problem Solving and Workplace Skills Follow-up Assessment", "completed": False}
+                    ]),
+                    85.0, 40.0, "In Progress", 50, datetime.now().isoformat(), datetime.now().isoformat()
+                )
+            ]
+            db.executemany("""
+                INSERT INTO auto_goals(user_id, title, skill_name, category, description, recommended_activities_json, target_score, current_score, status, progress_percent, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+            """, auto_goals_seed)
+
+            # Seed Learning Recommendations
+            recs_seed = [
+                (demo_uid, "Problem Solving and Workplace Skills", "Mastering Modern Task Prioritization", "Course", "Practical techniques for managing competing priorities and meeting deliverables without burnout.", "https://talentsphere.io/learn/time-management", 1, datetime.now().isoformat()),
+                (demo_uid, "Problem Solving and Workplace Skills", "Milestone Planning & Workflow Organization Guide", "Documentation", "Best practices for breaking complex deliverables into manageable weekly checkpoints.", "https://talentsphere.io/docs/planning", 0, datetime.now().isoformat()),
+            ]
+            db.executemany("""
+                INSERT INTO learning_recommendations(user_id, skill_name, title, resource_type, description, url, is_completed, created_at)
+                VALUES (?,?,?,?,?,?,?,?)
+            """, recs_seed)
+
+
 
 def _password(password: str, salt: bytes | None = None) -> str:
     salt = salt or secrets.token_bytes(16)
@@ -361,24 +974,37 @@ def _verify_signed_token(signed_token: str) -> str | None:
 def get_user_by_id(user_id: int) -> dict[str, Any] | None:
     """Fetches user details by primary key ID."""
     with connect() as db:
-        row = db.execute("SELECT id, name, email FROM users WHERE id=?", (user_id,)).fetchone()
+        row = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
     return dict(row) if row else None
 
 
 def get_user_by_email(email: str) -> dict[str, Any] | None:
     """Fetches user details by email address."""
     with connect() as db:
-        row = db.execute("SELECT id, name, email FROM users WHERE email=?", (email.strip().lower(),)).fetchone()
+        row = db.execute("SELECT * FROM users WHERE email=?", (email.strip().lower(),)).fetchone()
     return dict(row) if row else None
 
 
-def register(name: str, email: str, password: str) -> tuple[bool, str]:
+def register(name: str, email: str, password: str, role: str = "employee", registration_source: str = "dataset") -> tuple[bool, str]:
     name, email = name.strip(), email.strip().lower()
     if not name or "@" not in email or len(password) < 8:
         return False, "Enter a name, valid email, and password with at least 8 characters."
     try:
         with connect() as db:
-            cur = db.execute("INSERT INTO users(name,email,password_hash,created_at) VALUES(?,?,?,?)", (name, email, _password(password), datetime.now().isoformat()))
+            is_web = (registration_source == "web_registration")
+            init_req = 1 if is_web and role == "employee" else 0
+            init_comp = 0 if init_req else 1
+            status = "pending" if init_req else "completed"
+            level = "Not Assessed" if init_req else "Intermediate"
+            cur = db.execute(
+                """INSERT INTO users(
+                    name, email, password_hash, created_at, role,
+                    assessment_status, current_level, registration_source,
+                    initial_assessment_required, initial_assessment_completed
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (name, email, _password(password), datetime.now().isoformat(), role,
+                 status, level, registration_source, init_req, init_comp)
+            )
             db.execute("INSERT OR REPLACE INTO profiles(user_id,updated_at) VALUES(?,?)", (cur.lastrowid, datetime.now().isoformat()))
         return True, "Account created. You can sign in now."
     except sqlite3.IntegrityError:
@@ -389,7 +1015,18 @@ def login(email: str, password: str) -> dict[str, Any] | None:
     with connect() as db:
         row = db.execute("SELECT * FROM users WHERE email=?", (email.strip().lower(),)).fetchone()
     if row and verify_password(password, row["password_hash"]):
-        return {"id": row["id"], "name": row["name"], "email": row["email"]}
+        r_dict = dict(row)
+        return {
+            "id": r_dict["id"],
+            "name": r_dict["name"],
+            "email": r_dict["email"],
+            "role": r_dict.get("role", "employee"),
+            "assessment_status": r_dict.get("assessment_status", "pending"),
+            "current_level": r_dict.get("current_level", "Not Assessed"),
+            "registration_source": r_dict.get("registration_source", "dataset"),
+            "initial_assessment_required": int(r_dict.get("initial_assessment_required", 0) or 0),
+            "initial_assessment_completed": int(r_dict.get("initial_assessment_completed", 1) or 0),
+        }
     return None
 
 
@@ -492,7 +1129,6 @@ def send_reset_email(to_email: str, reset_url: str) -> bool:
     smtp_use_ssl = os.getenv("SMTP_USE_SSL", "false").lower() in ("true", "1", "yes")
 
     if not smtp_host:
-        logger.info("SMTP_HOST is not configured. Reset link for %s: %s", to_email, reset_url)
         return False
 
     msg = MIMEMultipart("alternative")
@@ -580,21 +1216,38 @@ def get_app_base_url() -> str:
     return f"http://localhost:{port}"
 
 
-def request_password_reset(email: str) -> tuple[bool, str]:
+class ResetRequestResult(tuple):
+    """A 2-tuple (ok, message) for full backward compatibility, with .token and .reset_url attributes."""
+    def __new__(cls, ok: bool, message: str, token: str | None = None, reset_url: str | None = None):
+        return super().__new__(cls, (ok, message))
+
+    def __init__(self, ok: bool, message: str, token: str | None = None, reset_url: str | None = None):
+        self.ok = ok
+        self.message = message
+        self.token = token
+        self.reset_url = reset_url
+
+
+def request_password_reset(email: str, return_token: bool = False) -> ResetRequestResult | tuple[bool, str, str | None]:
     """Initiates a password reset for the specified email.
     Validates whether the email exists in users table. If not, returns an error.
-    If registered, generates a secure single-use token, prints the reset URL in the
-    server terminal where streamlit run app.py was launched, and dispatches via SMTP if configured."""
+    If registered, generates a cryptographically secure single-use token,
+    hashes the token in SQLite password_resets, and constructs the reset URL.
+    Does NOT print, log, or display the reset URL in the terminal.
+    Dispatches via SMTP if configured."""
     clean_email = email.strip().lower()
     if not clean_email:
-        return False, "Please enter your work email address."
+        res = ResetRequestResult(False, "Please enter your work email address.")
+        return (False, "Please enter your work email address.", None) if return_token else res
     if "@" not in clean_email or "." not in clean_email:
-        return False, "Please enter a valid work email address (e.g., name@company.com)."
+        res = ResetRequestResult(False, "Please enter a valid work email address (e.g., name@company.com).")
+        return (False, "Please enter a valid work email address (e.g., name@company.com).", None) if return_token else res
 
     with connect() as db:
         user = db.execute("SELECT id, name, email FROM users WHERE email=?", (clean_email,)).fetchone()
         if not user:
-            return False, "This email address is not registered. Please enter a valid registered email address."
+            res = ResetRequestResult(False, "This email address is not registered. Please enter a valid registered email address.")
+            return (False, "This email address is not registered. Please enter a valid registered email address.", None) if return_token else res
 
         user_id = user["id"]
         # Rate limit checks:
@@ -607,8 +1260,8 @@ def request_password_reset(email: str) -> tuple[bool, str]:
             try:
                 last_time = datetime.fromisoformat(last_req["created_at"])
                 if datetime.now() - last_time < timedelta(seconds=RESET_COOLDOWN_SECONDS):
-                    logger.info("Rate limit hit (cooldown) for user_id=%s", user_id)
-                    return False, f"A reset request was recently submitted. Please wait {RESET_COOLDOWN_SECONDS} seconds before requesting another."
+                    msg = f"A reset request was recently submitted. Please wait {RESET_COOLDOWN_SECONDS} seconds before requesting another."
+                    return (False, msg, None) if return_token else ResetRequestResult(False, msg)
             except Exception:
                 pass
 
@@ -619,8 +1272,8 @@ def request_password_reset(email: str) -> tuple[bool, str]:
             (user_id, recent_threshold)
         ).fetchone()["cnt"]
         if count_recent >= 5:
-            logger.info("Rate limit hit (15m window) for user_id=%s", user_id)
-            return False, "Too many password reset requests. Please wait 15 minutes before trying again."
+            msg = "Too many password reset requests. Please wait 15 minutes before trying again."
+            return (False, msg, None) if return_token else ResetRequestResult(False, msg)
 
         # Generate single-use reset token
         raw_token = secrets.token_urlsafe(32)
@@ -637,19 +1290,20 @@ def request_password_reset(email: str) -> tuple[bool, str]:
     app_base_url = get_app_base_url()
     reset_url = f"{app_base_url}/?reset_token={raw_token}"
 
-    # Print directly to the server terminal with flush=True so it is instantly visible
-    print(f"\nPassword reset URL: {reset_url}\n", flush=True)
-    logger.info("Password reset URL for %s: %s", clean_email, reset_url)
-
+    # NOTE: Reset URL and raw token are strictly NOT printed or logged to terminal
     smtp_host = os.getenv("SMTP_HOST", "").strip()
     if smtp_host:
         email_sent = send_reset_email(clean_email, reset_url)
         if email_sent:
-            return True, "A password reset link has been sent to your email address. Please check your inbox."
+            success_msg = "A password reset link has been sent to your email address. Please check your inbox."
         else:
-            return True, "Password reset link generated! In development mode, check your server terminal for the reset URL."
+            success_msg = "Password reset token generated successfully."
     else:
-        return True, "Password reset link generated! In development mode, check your server terminal for the reset URL."
+        success_msg = "Password reset token generated successfully."
+
+    if return_token:
+        return True, success_msg, raw_token
+    return ResetRequestResult(True, success_msg, raw_token, reset_url)
 
 
 def validate_reset_token(raw_token: str | None) -> dict[str, Any] | None:
@@ -754,6 +1408,11 @@ def update_user_account(user_id: int, name: str, email: str | None = None) -> tu
 
 
 def save_profile(user_id: int, values: dict[str, Any]) -> None:
+    if "name" in values or "email" in values:
+        name_val = values.get("name")
+        email_val = values.get("email")
+        if name_val:
+            update_user_account(user_id, name_val, email_val)
     fields = [f for f in PROFILE_FIELDS if f in values]
     if not fields:
         return
@@ -851,39 +1510,232 @@ def save_resume_draft(user_id: int, resume_data: dict[str, Any], selected_templa
         )
 
 
+def extract_resume_text(file_source: Any, filename: str = "") -> str:
+    """Extracts plain text from a resume document buffer, bytes, or file path.
+    Supports PDF (.pdf), Word (.docx), and Plain Text (.txt, .md).
+    Returns clean stripped text string.
+    """
+    if not file_source:
+        return ""
+
+    resolved_name = filename or getattr(file_source, "name", "") or ""
+    lower_name = resolved_name.lower()
+
+    raw_bytes: bytes = b""
+    if isinstance(file_source, (str, Path)):
+        p = Path(file_source)
+        if not p.exists():
+            return ""
+        raw_bytes = p.read_bytes()
+        if not lower_name:
+            lower_name = p.name.lower()
+    elif isinstance(file_source, bytes):
+        raw_bytes = file_source
+    elif hasattr(file_source, "read"):
+        pos = file_source.tell() if hasattr(file_source, "tell") else None
+        if hasattr(file_source, "seek"):
+            file_source.seek(0)
+        raw_bytes = file_source.read()
+        if pos is not None and hasattr(file_source, "seek"):
+            file_source.seek(pos)
+    else:
+        try:
+            raw_bytes = bytes(file_source)
+        except Exception:
+            return ""
+
+    if not raw_bytes:
+        return ""
+
+    is_pdf = lower_name.endswith(".pdf") or raw_bytes.startswith(b"%PDF")
+    is_docx = lower_name.endswith(".docx") or (raw_bytes.startswith(b"PK\x03\x04") and not is_pdf)
+
+    # 1. PDF Extraction
+    if is_pdf:
+        if PdfReader is not None:
+            try:
+                reader = PdfReader(io.BytesIO(raw_bytes))
+                page_texts = []
+                for page in reader.pages:
+                    txt = page.extract_text()
+                    if txt:
+                        page_texts.append(txt.strip())
+                return "\n\n".join(page_texts).strip()
+            except Exception as e:
+                logger.warning("Failed to extract PDF with pypdf: %s", e)
+        text_matches = re.findall(rb"\(([^()]{3,})\)Tj", raw_bytes)
+        if text_matches:
+            return "\n".join(m.decode("latin-1", errors="ignore") for m in text_matches).strip()
+        return ""
+
+    # 2. DOCX Extraction
+    if is_docx:
+        if Document is not None:
+            try:
+                doc = Document(io.BytesIO(raw_bytes))
+                paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
+                table_texts = []
+                for table in doc.tables:
+                    for row in table.rows:
+                        row_content = [cell.text.strip() for cell in row.cells if cell.text.strip()]
+                        if row_content:
+                            table_texts.append(" | ".join(row_content))
+                combined = paragraphs + table_texts
+                return "\n".join(combined).strip()
+            except Exception as e:
+                logger.warning("Failed to extract DOCX with python-docx: %s", e)
+        try:
+            import zipfile
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as z:
+                xml_content = z.read("word/document.xml").decode("utf-8", errors="ignore")
+                clean = re.sub(r"<[^>]+>", " ", xml_content)
+                return re.sub(r"\s+", " ", clean).strip()
+        except Exception:
+            pass
+        return ""
+
+    # 3. Plain Text / Markdown Fallback
+    try:
+        return raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        try:
+            return raw_bytes.decode("latin-1")
+        except Exception:
+            return raw_bytes.decode("utf-8", errors="ignore")
+
+
+def parse_resume_data(text: str) -> dict[str, Any]:
+    """Parses extracted resume text into structured components:
+    - contact information (email, phone, urls)
+    - detected skills matching system skills catalog
+    - section headers found
+    - summary / overview snippet
+    - metrics (word count, char count, estimated reading time)
+    """
+    clean_text = (text or "").strip()
+    if not clean_text:
+        return {
+            "email": "",
+            "phone": "",
+            "urls": [],
+            "matched_skills": [],
+            "sections": [],
+            "summary_snippet": "",
+            "word_count": 0,
+            "char_count": 0,
+            "reading_time_minutes": 0,
+        }
+
+    email_match = re.search(r"[\w\.-]+@[\w\.-]+\.\w+", clean_text)
+    email = email_match.group(0) if email_match else ""
+
+    phone_match = re.search(r"(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}", clean_text)
+    phone = phone_match.group(0).strip() if phone_match else ""
+
+    url_matches = re.findall(r"(?:https?://)?(?:www\.)?(?:linkedin\.com/[\w/-]+|github\.com/[\w/-]+|[a-zA-Z0-9-]+\.(?:io|com|org|dev)/[\w/-]*)", clean_text)
+    urls = list(dict.fromkeys(url_matches))
+
+    detected_skills = []
+    text_lower = clean_text.lower()
+    all_catalog_skills = set()
+    for spec in ROLE_CATALOG.values():
+        all_catalog_skills.update(spec.get("skills", {}).keys())
+    common_skills = [
+        "Python", "Java", "SQL", "Docker", "Kubernetes", "AWS", "Azure", "GCP",
+        "React", "Node.js", "Git", "Terraform", "Linux", "CI/CD", "DevOps",
+        "System Design", "Leadership", "Agile", "Scrum", "Machine Learning", "FastAPI"
+    ]
+    all_catalog_skills.update(common_skills)
+    for skill in sorted(all_catalog_skills):
+        pattern = r"\b" + re.escape(skill.lower()) + r"\b"
+        if re.search(pattern, text_lower):
+            detected_skills.append(skill)
+
+    possible_sections = [
+        "Summary", "Experience", "Work Experience", "Professional Experience",
+        "Education", "Skills", "Technical Skills", "Certifications",
+        "Projects", "Achievements", "Languages", "Publications"
+    ]
+    found_sections = []
+    for sec in possible_sections:
+        if re.search(r"(?im)^(?:[#\*\-\s]*)" + re.escape(sec) + r"(?:\s*[:\-])?$", clean_text):
+            found_sections.append(sec)
+
+    words = clean_text.split()
+    word_count = len(words)
+    char_count = len(clean_text)
+    reading_time = max(1, round(word_count / 200)) if word_count > 0 else 0
+    summary_snippet = clean_text[:300].strip() + ("..." if len(clean_text) > 300 else "")
+
+    return {
+        "email": email,
+        "phone": phone,
+        "urls": urls,
+        "matched_skills": detected_skills,
+        "sections": found_sections,
+        "summary_snippet": summary_snippet,
+        "word_count": word_count,
+        "char_count": char_count,
+        "reading_time_minutes": reading_time,
+    }
+
+
 def list_skills(user_id: int) -> list[dict[str, Any]]:
     with connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM skills WHERE user_id=? ORDER BY category,name", (user_id,))]
 
 
-def add_skill(user_id: int, name: str, category: str, proficiency: str, years: float) -> tuple[bool, str]:
+def add_skill(user_id: int, name: str, category: str, proficiency: str, years: float, progress: int | None = None) -> tuple[bool, str]:
     normalized_name = name.strip()
     if not normalized_name:
         return False, "Skill name is required."
+
+    level_defaults = {"Beginner": 40, "Intermediate": 70, "Advanced": 85, "Expert": 95}
+    if progress is None:
+        progress = level_defaults.get(proficiency, 60)
+
     try:
         with connect() as db:
             existing = db.execute("SELECT 1 FROM skills WHERE user_id=? AND LOWER(name)=LOWER(?)", (user_id, normalized_name)).fetchone()
             if existing:
                 return False, "That skill is already in your profile."
-            db.execute("INSERT INTO skills(user_id,name,category,proficiency,years) VALUES(?,?,?,?,?)", (user_id, normalized_name, category, proficiency, years))
+            cols = [r["name"] for r in db.execute("PRAGMA table_info(skills)").fetchall()]
+            if "progress" in cols:
+                db.execute(
+                    "INSERT INTO skills(user_id,name,category,proficiency,years,progress) VALUES(?,?,?,?,?,?)",
+                    (user_id, normalized_name, category, proficiency, years, progress)
+                )
+            else:
+                db.execute(
+                    "INSERT INTO skills(user_id,name,category,proficiency,years) VALUES(?,?,?,?,?)",
+                    (user_id, normalized_name, category, proficiency, years)
+                )
         return True, "Skill added."
     except sqlite3.IntegrityError:
         return False, "That skill is already in your profile."
 
 
-def delete_skill(user_id: int, skill_id: int) -> None:
+def delete_skill(user_id: int, skill_id: int) -> bool:
     with connect() as db:
-        db.execute("DELETE FROM skills WHERE id=? AND user_id=?", (skill_id, user_id))
+        cur = db.execute("DELETE FROM skills WHERE id=? AND user_id=?", (skill_id, user_id))
+        return cur.rowcount > 0
 
 
-def add_assessment(user_id: int, category: str, score: int) -> None:
+def add_assessment(user_id: int, category: str, score: int, notes: str = "") -> bool:
     with connect() as db:
-        db.execute("INSERT INTO assessments(user_id,category,score,created_at) VALUES(?,?,?,?)", (user_id, category, score, date.today().isoformat()))
+        cols = [r["name"] for r in db.execute("PRAGMA table_info(assessments)").fetchall()]
+        if "notes" in cols:
+            db.execute("INSERT INTO assessments(user_id,category,score,created_at,notes) VALUES(?,?,?,?,?)",
+                       (user_id, category, score, date.today().isoformat(), notes.strip()))
+        else:
+            db.execute("INSERT INTO assessments(user_id,category,score,created_at) VALUES(?,?,?,?)",
+                       (user_id, category, score, date.today().isoformat()))
+    return True
 
 
 def get_assessments(user_id: int) -> list[dict[str, Any]]:
     with connect() as db:
-        return [dict(r) for r in db.execute("SELECT * FROM assessments WHERE user_id=? ORDER BY created_at DESC", (user_id,))]
+        return [dict(r) for r in db.execute("SELECT * FROM assessments WHERE user_id=? ORDER BY created_at DESC, id DESC", (user_id,))]
 
 
 def save_progress(user_id: int, item: str, percent: int) -> None:
@@ -894,6 +1746,60 @@ def save_progress(user_id: int, item: str, percent: int) -> None:
 def get_progress(user_id: int) -> list[dict[str, Any]]:
     with connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM progress WHERE user_id=? ORDER BY item", (user_id,))]
+
+
+def save_goal(user_id: int, title: str, goal_type: str, target_date: str, status: str, progress: int, description: str = "") -> tuple[bool, str]:
+    """Persists a career goal to the progress table with complete goal attributes."""
+    clean_title = title.strip()
+    if not clean_title:
+        return False, "Goal title cannot be empty."
+    with connect() as db:
+        cols = [r["name"] for r in db.execute("PRAGMA table_info(progress)").fetchall()]
+        if "goal_type" in cols:
+            db.execute(
+                """INSERT INTO progress(user_id, item, percent, status, updated_at, goal_type, target_date, description)
+                   VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id, item) DO UPDATE SET
+                       percent=excluded.percent,
+                       status=excluded.status,
+                       updated_at=excluded.updated_at,
+                       goal_type=excluded.goal_type,
+                       target_date=excluded.target_date,
+                       description=excluded.description""",
+                (user_id, clean_title, progress, status, date.today().isoformat(), goal_type, target_date.strip(), description.strip())
+            )
+        else:
+            db.execute(
+                """INSERT INTO progress(user_id, item, percent, status, updated_at)
+                   VALUES(?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id, item) DO UPDATE SET
+                       percent=excluded.percent,
+                       status=excluded.status,
+                       updated_at=excluded.updated_at""",
+                (user_id, clean_title, progress, status, date.today().isoformat())
+            )
+    return True, "Career goal saved."
+
+
+def list_goals(user_id: int) -> list[dict[str, Any]]:
+    """Retrieves all defined career goals for the specified user from SQLite."""
+    with connect() as db:
+        cols = [r["name"] for r in db.execute("PRAGMA table_info(progress)").fetchall()]
+        if "goal_type" in cols:
+            rows = db.execute(
+                "SELECT * FROM progress WHERE user_id=? AND goal_type IS NOT NULL AND goal_type != '' ORDER BY id",
+                (user_id,)
+            ).fetchall()
+        else:
+            rows = db.execute("SELECT * FROM progress WHERE user_id=? ORDER BY id", (user_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+
+def delete_goal(user_id: int, item: str) -> bool:
+    """Deletes a career goal record for the specified user."""
+    with connect() as db:
+        cur = db.execute("DELETE FROM progress WHERE user_id=? AND item=?", (user_id, item.strip()))
+        return cur.rowcount > 0
 
 
 def save_recommendation_status(user_id: int, topic: str, status: str) -> None:
@@ -1424,6 +2330,23 @@ def export_user_data(user_id: int) -> dict[str, Any]:
     return {"employee": dict(user) if user else {}, "profile": profile, "skills": list_skills(user_id), "assessments": get_assessments(user_id), "progress": get_progress(user_id), "generated_at": datetime.now().isoformat()}
 
 
+def get_user_career_report_pdf(user_id: int) -> bytes:
+    """Compiles and returns the multi-page Career Growth PDF report for the user."""
+    import services.reports
+    user = get_user_by_id(user_id) or {}
+    prof = get_profile(user_id)
+    prof["name"] = user.get("name", "Employee")
+    prof["email"] = user.get("email", "")
+    target_role = prof.get("target_role") or "Senior Software Engineer"
+    skills = list_skills(user_id)
+    analysis = profile_analysis(prof, skills)
+    gaps = gap_analysis(target_role, skills)
+    recs = recommendations(prof, skills)
+    assessments = get_assessments(user_id)
+    progress = get_progress(user_id)
+    return services.reports.create_report(prof, skills, analysis, gaps, recs, assessments, progress)
+
+
 # =============================================================================
 # Employee Work Process, Goals, and Task Progress Tracking Services
 # =============================================================================
@@ -1811,4 +2734,939 @@ def get_work_suggestions(user_id: int, work_details: dict[str, Any], tasks: list
         item["gap"] = item["action"]
 
     return items
+
+
+# =============================================================================
+# SMART PERFORMANCE-DRIVEN ASSESSMENT & DEVELOPMENT PLATFORM ENGINE
+# =============================================================================
+
+def get_user_assessment_status(user_id: int) -> str:
+    """Returns 'completed' if user has completed initial assessment, else 'pending'."""
+    with connect() as db:
+        row = db.execute("SELECT assessment_status FROM users WHERE id=?", (user_id,)).fetchone()
+    if row and row["assessment_status"]:
+        return row["assessment_status"]
+    with connect() as db:
+        att = db.execute("SELECT COUNT(*) as cnt FROM assessment_attempts WHERE user_id=?", (user_id,)).fetchone()
+    return "completed" if (att and att["cnt"] > 0) else "pending"
+
+
+def get_user_current_level(user_id: int) -> str:
+    """Returns 'Beginner', 'Intermediate', or 'Expert'."""
+    with connect() as db:
+        row = db.execute("SELECT current_level FROM users WHERE id=?", (user_id,)).fetchone()
+    if row and row["current_level"] and row["current_level"] != "Not Assessed":
+        return row["current_level"]
+    with connect() as db:
+        att = db.execute("SELECT performance_level FROM assessment_attempts WHERE user_id=? ORDER BY id DESC LIMIT 1", (user_id,)).fetchone()
+    return att["performance_level"] if att else "Not Assessed"
+
+
+def get_user_role(user_id: int) -> str:
+    """Returns 'employee' or 'admin'."""
+    with connect() as db:
+        row = db.execute("SELECT role FROM users WHERE id=?", (user_id,)).fetchone()
+    return row["role"] if (row and row["role"]) else "employee"
+
+
+def is_initial_assessment_locked(user_id: int) -> bool:
+    """Checks whether the user must be locked inside the Initial Assessment flow.
+
+    Returns True ONLY for newly registered web employees who have not completed
+    all 15 questions. Existing dataset accounts always return False.
+    """
+    if not user_id:
+        return False
+    try:
+        with connect() as db:
+            row = db.execute(
+                "SELECT role, registration_source, initial_assessment_required, initial_assessment_completed, assessment_status FROM users WHERE id=?",
+                (user_id,)
+            ).fetchone()
+        if not row:
+            return False
+        r = dict(row)
+        if r.get("role") != "employee":
+            return False
+        # Dataset users are never locked into initial assessment
+        if r.get("registration_source") == "dataset":
+            return False
+        is_req = bool(r.get("initial_assessment_required", 0))
+        is_comp = bool(r.get("initial_assessment_completed", 0))
+        status = r.get("assessment_status", "")
+        return is_req and (not is_comp or status == "pending")
+    except Exception as e:
+        logger.error("Error checking initial assessment lock for user %s: %s", user_id, e)
+        return False
+
+
+def save_assessment_progress(user_id: int, answers: dict[int, str], current_index: int = 0) -> None:
+    """Persists in-progress assessment answers to SQLite across browser reloads."""
+    if not user_id:
+        return
+    try:
+        with connect() as db:
+            db.execute("""
+                INSERT OR REPLACE INTO assessment_progress(user_id, answers_json, current_index, updated_at)
+                VALUES (?, ?, ?, ?)
+            """, (user_id, json.dumps(answers), current_index, datetime.now().isoformat()))
+    except Exception as e:
+        logger.error("Error saving assessment progress for user %s: %s", user_id, e)
+
+
+def get_assessment_progress(user_id: int) -> tuple[dict[int, str], int]:
+    """Retrieves saved assessment answers and question index for a user."""
+    if not user_id:
+        return {}, 0
+    try:
+        with connect() as db:
+            row = db.execute("SELECT answers_json, current_index FROM assessment_progress WHERE user_id=?", (user_id,)).fetchone()
+        if row and row["answers_json"]:
+            raw_answers = json.loads(row["answers_json"])
+            answers = {int(k): str(v) for k, v in raw_answers.items()}
+            return answers, int(row["current_index"] or 0)
+    except Exception as e:
+        logger.error("Error retrieving assessment progress for user %s: %s", user_id, e)
+    return {}, 0
+
+
+def clear_assessment_progress(user_id: int) -> None:
+    """Clears saved in-progress answers once assessment is submitted."""
+    if not user_id:
+        return
+    try:
+        with connect() as db:
+            db.execute("DELETE FROM assessment_progress WHERE user_id=?", (user_id,))
+    except Exception as e:
+        logger.error("Error clearing assessment progress for user %s: %s", user_id, e)
+
+
+def get_assessment_questions(category: str | None = None, limit: int | None = None) -> list[dict[str, Any]]:
+    """Fetches assessment questions, optionally filtered by category."""
+    query = "SELECT * FROM assessment_questions"
+    params: list[Any] = []
+    if category and category != "Comprehensive":
+        query += " WHERE category = ?"
+        params.append(category)
+    query += " ORDER BY id ASC"
+    if limit:
+        query += f" LIMIT {int(limit)}"
+    with connect() as db:
+        rows = db.execute(query, params).fetchall()
+    result = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["options"] = json.loads(d["options_json"])
+        except Exception:
+            d["options"] = []
+        result.append(d)
+    return result
+
+
+def get_all_questions() -> list[dict[str, Any]]:
+    """Returns all questions in the bank."""
+    return get_assessment_questions()
+
+
+def add_assessment_question(
+    category: str,
+    skill: str,
+    question_text: str,
+    question_type: str,
+    options: list[str],
+    correct_answer: str,
+    explanation: str = "",
+    difficulty: str = "Intermediate",
+) -> int:
+    """Inserts a new question into the assessment question bank."""
+    with connect() as db:
+        cur = db.execute("""
+            INSERT INTO assessment_questions(category, skill, question_text, question_type, options_json, correct_answer, explanation, difficulty)
+            VALUES (?,?,?,?,?,?,?,?)
+        """, (
+            category.strip(),
+            skill.strip(),
+            question_text.strip(),
+            question_type.strip().lower(),
+            json.dumps([o.strip() for o in options]),
+            correct_answer.strip(),
+            explanation.strip(),
+            difficulty.strip()
+        ))
+        return cur.lastrowid
+
+
+def delete_assessment_question(question_id: int) -> bool:
+    """Deletes a question by ID."""
+    with connect() as db:
+        cur = db.execute("DELETE FROM assessment_questions WHERE id=?", (question_id,))
+        return cur.rowcount > 0
+
+
+def get_evaluation_criteria() -> dict[str, Any]:
+    """Returns the calibrated evaluation criteria and level thresholds."""
+    return {
+        "levels": {
+            "Beginner": {"min_score": 0.0, "max_score": 59.9, "badge_color": "#F59E0B", "description": "Foundational understanding. Requires structured guidance, fundamentals training, and mentored practice."},
+            "Intermediate": {"min_score": 60.0, "max_score": 84.9, "badge_color": "#00D2FF", "description": "Competent execution across standard workloads. Focuses on advanced optimization, architecture, and reliability."},
+            "Expert": {"min_score": 85.0, "max_score": 100.0, "badge_color": "#10B981", "description": "High mastery. Leads technical initiatives, resolves complex production incidents, and guides system design."},
+        },
+        "role_benchmark": 80.0,
+        "categories": [
+            "Technical Skills",
+            "Communication Skills",
+            "Problem Solving and Workplace Skills",
+        ],
+    }
+
+
+def submit_assessment(
+    user_id: int,
+    answers: dict[int, str],
+    assessment_type: str = "initial",
+    target_skill: str = "Comprehensive",
+) -> dict[str, Any]:
+    """Grades submitted answers, analyzes performance, assigns level, identifies gaps,
+    automatically generates development goals and recommendations, and commits to SQLite.
+    """
+    if not answers:
+        raise ValueError("Cannot submit an empty assessment. Answers dictionary is required.")
+
+    q_ids = list(answers.keys())
+    placeholders = ",".join(["?"] * len(q_ids))
+    with connect() as db:
+        rows = db.execute(f"SELECT * FROM assessment_questions WHERE id IN ({placeholders})", q_ids).fetchall()
+
+    questions = {r["id"]: dict(r) for r in rows}
+    total_questions = len(answers)
+    total_correct = 0
+
+    category_stats: dict[str, dict[str, int]] = {}
+    detailed_answers: list[dict[str, Any]] = []
+
+    for q_id, selected in answers.items():
+        q = questions.get(q_id)
+        if not q:
+            continue
+        cat = q["category"]
+        if cat not in category_stats:
+            category_stats[cat] = {"total": 0, "correct": 0}
+        category_stats[cat]["total"] += 1
+
+        is_corr = (selected.strip().lower() == q["correct_answer"].strip().lower())
+        if is_corr:
+            total_correct += 1
+            category_stats[cat]["correct"] += 1
+
+        detailed_answers.append({
+            "question_id": q_id,
+            "selected_answer": selected,
+            "is_correct": 1 if is_corr else 0,
+        })
+
+    overall_percentage = round((total_correct / max(1, total_questions)) * 100, 1)
+
+    # Classify Performance Level
+    if overall_percentage >= 85.0:
+        level = "Expert"
+    elif overall_percentage >= 60.0:
+        level = "Intermediate"
+    else:
+        level = "Beginner"
+
+    category_scores: dict[str, float] = {}
+    strengths: list[str] = []
+    weaknesses: list[str] = []
+    benchmark = 80.0
+
+    evaluations_to_save: list[tuple[int, str, str, float, str, str, str]] = []
+    gaps_to_save: list[tuple[int, str, str, float, float, float, str, str, str]] = []
+    now_iso = datetime.now().isoformat()
+
+    for cat, stats in category_stats.items():
+        score_pct = round((stats["correct"] / max(1, stats["total"])) * 100, 1)
+        category_scores[cat] = score_pct
+
+        if score_pct >= 80.0:
+            status = "Strength"
+            strengths.append(cat)
+            prof_level = "Expert" if score_pct >= 90 else "Intermediate"
+        elif score_pct >= 60.0:
+            status = "Proficient"
+            prof_level = "Intermediate"
+        else:
+            status = "Needs Improvement"
+            weaknesses.append(cat)
+            prof_level = "Beginner"
+
+        gap_score = max(0.0, round(benchmark - score_pct, 1))
+        priority = "High" if gap_score >= 25.0 else ("Medium" if gap_score > 0 else "Low")
+        gap_status = "In Progress" if gap_score > 0 else "Resolved"
+
+        evaluations_to_save.append((
+            user_id, cat, cat, score_pct, prof_level, status, now_iso
+        ))
+        gaps_to_save.append((
+            user_id, cat, cat, score_pct, benchmark, gap_score, priority, gap_status, now_iso
+        ))
+
+    categories_to_improve = list(weaknesses)
+    if not categories_to_improve:
+        categories_to_improve = [cat for cat, sc in category_scores.items() if sc < benchmark]
+
+    auto_goals_to_save: list[dict[str, Any]] = []
+    recs_to_save: list[tuple[int, str, str, str, str, str, int, str]] = []
+
+    for cat in categories_to_improve:
+        curr_sc = category_scores.get(cat, 0.0)
+        goal_title = f"Improve {cat} Proficiency"
+        goal_desc = (
+            f"Identified development need in {cat} during competency assessment "
+            f"(Current Score: {curr_sc}% vs Target Benchmark: {benchmark}%). "
+            f"Complete recommended structured activities and follow-up assessment to close this skill gap."
+        )
+        activities = [
+            {"activity": f"Review core documentation and architectural patterns for {cat}", "completed": False},
+            {"activity": f"Solve practical exercises and real-world debugging challenges in {cat}", "completed": False},
+            {"activity": f"Implement hands-on mini-project demonstrating mastery of {cat}", "completed": False},
+            {"activity": f"Complete follow-up assessment in {cat} to verify competency advancement", "completed": False},
+        ]
+        auto_goals_to_save.append({
+            "title": goal_title,
+            "skill_name": cat,
+            "category": cat,
+            "description": goal_desc,
+            "recommended_activities_json": json.dumps(activities),
+            "target_score": 85.0,
+            "current_score": curr_sc,
+            "status": "Assigned",
+            "progress_percent": 10,
+        })
+
+        recs_to_save.append((
+            user_id, cat, f"{cat} Masterclass: Fundamentals to Production", "Course",
+            f"Interactive coursework covering key patterns, common pitfalls, and architectural standards for {cat}.",
+            "https://talentsphere.io/learn/" + cat.lower().replace(" ", "-"),
+            0, now_iso
+        ))
+        recs_to_save.append((
+            user_id, cat, f"{cat} Real-World Scenario Lab & Sandbox", "Hands-on Lab",
+            f"Practical debugging environment focusing on live problems and optimization in {cat}.",
+            "https://talentsphere.io/labs/" + cat.lower().replace(" ", "-"),
+            0, now_iso
+        ))
+
+    with connect() as db:
+        # 1. Insert assessment attempt
+        cur_att = db.execute("""
+            INSERT INTO assessment_attempts(
+                user_id, assessment_type, target_skill, total_score, max_score, percentage,
+                performance_level, category_scores_json, strengths_json, weaknesses_json, completed_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        """, (
+            user_id, assessment_type, target_skill, total_correct, total_questions, overall_percentage,
+            level, json.dumps(category_scores), json.dumps(strengths), json.dumps(weaknesses), now_iso
+        ))
+        attempt_id = cur_att.lastrowid
+
+        # 2. Insert detailed answers
+        ans_rows = [
+            (attempt_id, a["question_id"], a["selected_answer"], a["is_correct"])
+            for a in detailed_answers
+        ]
+        db.executemany("""
+            INSERT INTO assessment_answers(attempt_id, question_id, selected_answer, is_correct)
+            VALUES (?,?,?,?)
+        """, ans_rows)
+
+        # 3. Update employee skill evaluations
+        db.executemany("""
+            INSERT OR REPLACE INTO employee_skill_evaluations(user_id, skill_name, category, score_percent, proficiency_level, status, evaluated_at)
+            VALUES (?,?,?,?,?,?,?)
+        """, evaluations_to_save)
+
+        # 4. Update skill gaps
+        db.executemany("""
+            INSERT OR REPLACE INTO skill_gaps(user_id, skill_name, category, current_score, benchmark_score, gap_score, priority, status, updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?)
+        """, gaps_to_save)
+
+        # 5. Insert or update auto goals
+        for g in auto_goals_to_save:
+            existing = db.execute("SELECT id FROM auto_goals WHERE user_id=? AND skill_name=?", (user_id, g["skill_name"])).fetchone()
+            if existing:
+                db.execute("""
+                    UPDATE auto_goals SET current_score=?, updated_at=? WHERE id=?
+                """, (g["current_score"], now_iso, existing["id"]))
+            else:
+                db.execute("""
+                    INSERT INTO auto_goals(user_id, title, skill_name, category, description, recommended_activities_json, target_score, current_score, status, progress_percent, created_at, updated_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                """, (
+                    user_id, g["title"], g["skill_name"], g["category"], g["description"],
+                    g["recommended_activities_json"], g["target_score"], g["current_score"],
+                    g["status"], g["progress_percent"], now_iso, now_iso
+                ))
+
+        # 6. Insert recommendations
+        for r in recs_to_save:
+            chk = db.execute("SELECT id FROM learning_recommendations WHERE user_id=? AND title=?", (user_id, r[2])).fetchone()
+            if not chk:
+                db.execute("""
+                    INSERT INTO learning_recommendations(user_id, skill_name, title, resource_type, description, url, is_completed, created_at)
+                    VALUES (?,?,?,?,?,?,?,?)
+                """, r)
+
+        # 7. Update User status & level and mark initial assessment completed
+        db.execute("""
+            UPDATE users SET 
+                assessment_status='completed', 
+                initial_assessment_completed=1, 
+                assessment_completed_at=?, 
+                current_level=? 
+            WHERE id=?
+        """, (now_iso, level, user_id))
+
+        # Also synchronize skills table so profile/career views reflect these proficiencies
+        for cat, sc in category_scores.items():
+            prof_label = "Expert" if sc >= 85 else ("Intermediate" if sc >= 60 else "Beginner")
+            db.execute("""
+                INSERT OR REPLACE INTO skills(user_id, name, category, proficiency, years, progress)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (user_id, cat, "Technical", prof_label, 3.0, int(sc)))
+
+    clear_assessment_progress(user_id)
+
+    return {
+        "attempt_id": attempt_id,
+        "total_score": total_correct,
+        "max_score": total_questions,
+        "percentage": overall_percentage,
+        "performance_level": level,
+        "category_scores": category_scores,
+        "strengths": strengths,
+        "weaknesses": weaknesses,
+        "goals_generated": len(auto_goals_to_save),
+        "recommendations_generated": len(recs_to_save),
+        "assessment_type": assessment_type,
+    }
+
+
+def get_user_assessment_history(user_id: int) -> list[dict[str, Any]]:
+    """Retrieves full assessment history for a user in chronological order."""
+    with connect() as db:
+        rows = db.execute("""
+            SELECT * FROM assessment_attempts WHERE user_id=? ORDER BY id ASC
+        """, (user_id,)).fetchall()
+    history = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["category_scores"] = json.loads(d["category_scores_json"])
+            d["strengths"] = json.loads(d["strengths_json"])
+            d["weaknesses"] = json.loads(d["weaknesses_json"])
+        except Exception:
+            d["category_scores"] = {}
+            d["strengths"] = []
+            d["weaknesses"] = []
+        history.append(d)
+    return history
+
+
+def get_user_latest_assessment(user_id: int, assessment_type: str | None = None) -> dict[str, Any] | None:
+    """Retrieves the latest submitted assessment attempt for a user from SQLite."""
+    if not user_id:
+        return None
+    with connect() as db:
+        if assessment_type:
+            row = db.execute("""
+                SELECT * FROM assessment_attempts 
+                WHERE user_id=? AND assessment_type=? 
+                ORDER BY id DESC LIMIT 1
+            """, (user_id, assessment_type)).fetchone()
+        else:
+            row = db.execute("""
+                SELECT * FROM assessment_attempts 
+                WHERE user_id=? 
+                ORDER BY id DESC LIMIT 1
+            """, (user_id,)).fetchone()
+    if not row:
+        return None
+    d = dict(row)
+    try:
+        d["category_scores"] = json.loads(d.get("category_scores_json") or "{}")
+        d["strengths"] = json.loads(d.get("strengths_json") or "[]")
+        d["weaknesses"] = json.loads(d.get("weaknesses_json") or "[]")
+    except Exception:
+        d["category_scores"] = {}
+        d["strengths"] = []
+        d["weaknesses"] = []
+    return d
+
+
+def get_user_skill_evaluations(user_id: int) -> list[dict[str, Any]]:
+    """Retrieves current evaluated skills and performance standings."""
+    with connect() as db:
+        rows = db.execute("""
+            SELECT * FROM employee_skill_evaluations WHERE user_id=? ORDER BY score_percent DESC
+        """, (user_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_user_skill_gaps(user_id: int) -> list[dict[str, Any]]:
+    """Retrieves active skill gaps against role benchmarks."""
+    with connect() as db:
+        rows = db.execute("""
+            SELECT * FROM skill_gaps WHERE user_id=? ORDER BY gap_score DESC
+        """, (user_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_user_auto_goals(user_id: int) -> list[dict[str, Any]]:
+    """Retrieves system-generated development goals for the employee."""
+    with connect() as db:
+        rows = db.execute("""
+            SELECT * FROM auto_goals WHERE user_id=? ORDER BY id ASC
+        """, (user_id,)).fetchall()
+    goals = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["activities"] = json.loads(d["recommended_activities_json"])
+        except Exception:
+            d["activities"] = []
+        goals.append(d)
+    return goals
+
+
+def update_auto_goal_progress(goal_id: int, user_id: int, progress_percent: int, status: str | None = None) -> bool:
+    """Updates progress percent and optional status for an auto goal."""
+    now_iso = datetime.now().isoformat()
+    progress_percent = max(0, min(100, int(progress_percent)))
+    if status is None:
+        if progress_percent >= 100:
+            status = "Completed"
+        elif progress_percent > 0:
+            status = "In Progress"
+        else:
+            status = "Assigned"
+    with connect() as db:
+        cur = db.execute("""
+            UPDATE auto_goals SET progress_percent=?, status=?, updated_at=? WHERE id=? AND user_id=?
+        """, (progress_percent, status, now_iso, goal_id, user_id))
+        return cur.rowcount > 0
+
+
+def toggle_goal_activity(goal_id: int, user_id: int, activity_idx: int) -> bool:
+    """Toggles completion state of an activity inside an auto goal and recalibrates progress."""
+    with connect() as db:
+        row = db.execute("SELECT recommended_activities_json FROM auto_goals WHERE id=? AND user_id=?", (goal_id, user_id)).fetchone()
+        if not row:
+            return False
+        try:
+            activities = json.loads(row["recommended_activities_json"])
+        except Exception:
+            return False
+        if activity_idx < 0 or activity_idx >= len(activities):
+            return False
+        activities[activity_idx]["completed"] = not activities[activity_idx].get("completed", False)
+        done_cnt = sum(1 for a in activities if a.get("completed", False))
+        total_cnt = max(1, len(activities))
+        new_progress = int(round((done_cnt / total_cnt) * 100))
+        new_status = "Completed" if new_progress == 100 else ("In Progress" if new_progress > 0 else "Assigned")
+        now_iso = datetime.now().isoformat()
+        db.execute("""
+            UPDATE auto_goals SET recommended_activities_json=?, progress_percent=?, status=?, updated_at=? WHERE id=? AND user_id=?
+        """, (json.dumps(activities), new_progress, new_status, now_iso, goal_id, user_id))
+        return True
+
+
+def get_user_learning_recommendations(user_id: int) -> list[dict[str, Any]]:
+    """Retrieves personalized learning recommendations."""
+    with connect() as db:
+        rows = db.execute("""
+            SELECT * FROM learning_recommendations WHERE user_id=? ORDER BY is_completed ASC, id ASC
+        """, (user_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def toggle_recommendation_status(rec_id: int, user_id: int) -> bool:
+    """Toggles completion of a learning recommendation."""
+    with connect() as db:
+        row = db.execute("SELECT is_completed FROM learning_recommendations WHERE id=? AND user_id=?", (rec_id, user_id)).fetchone()
+        if not row:
+            return False
+        new_val = 0 if row["is_completed"] else 1
+        db.execute("UPDATE learning_recommendations SET is_completed=? WHERE id=? AND user_id=?", (new_val, rec_id, user_id))
+        return True
+
+
+def get_all_employees(limit: int = 100) -> list[dict[str, Any]]:
+    """Admin function: returns registered employees with assessment status and levels using optimized query."""
+    with connect() as db:
+        rows = db.execute("""
+            SELECT u.id, u.name, u.email, u.role, u.assessment_status, u.current_level, u.created_at,
+                   p.job_title, p.department,
+                   (SELECT percentage FROM assessment_attempts WHERE user_id=u.id ORDER BY id DESC LIMIT 1) as latest_score
+            FROM users u
+            LEFT JOIN profiles p ON u.id = p.user_id
+            ORDER BY u.id ASC
+            LIMIT ?
+        """, (limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_org_analytics() -> dict[str, Any]:
+    """Admin function: aggregates organization-wide performance and skill gaps."""
+    with connect() as db:
+        total_users = db.execute("SELECT COUNT(*) as cnt FROM users WHERE role='employee'").fetchone()["cnt"]
+        completed_users = db.execute("SELECT COUNT(*) as cnt FROM users WHERE role='employee' AND assessment_status='completed'").fetchone()["cnt"]
+        levels = db.execute("""
+            SELECT current_level, COUNT(*) as cnt FROM users WHERE role='employee' GROUP BY current_level
+        """).fetchall()
+        avg_score = db.execute("SELECT AVG(percentage) as avg_sc FROM assessment_attempts").fetchone()["avg_sc"] or 0.0
+        top_gaps = db.execute("""
+            SELECT skill_name, COUNT(*) as count, AVG(gap_score) as avg_gap
+            FROM skill_gaps
+            WHERE status != 'Resolved'
+            GROUP BY skill_name
+            ORDER BY count DESC, avg_gap DESC
+            LIMIT 5
+        """).fetchall()
+
+    level_dist = {r["current_level"]: r["cnt"] for r in levels}
+    return {
+        "total_employees": total_users,
+        "completed_assessments": completed_users,
+        "pending_assessments": total_users - completed_users,
+        "average_score": round(float(avg_score), 1),
+        "level_distribution": level_dist,
+        "top_skill_gaps": [dict(g) for g in top_gaps],
+    }
+
+
+# =============================================================================
+# TARGET ROLE SELECTION & CAREER GOALS MODULE
+# =============================================================================
+
+DEPARTMENT_ROLES_MAP: dict[str, list[str]] = {
+    "IT": [
+        "Python Developer",
+        "Software Developer",
+        "Data Analyst",
+        "Web Developer",
+        "AI/ML Engineer",
+        "Cloud / DevOps Engineer",
+        "Cybersecurity Specialist",
+        "Database Administrator",
+        "Systems Architect",
+        "Other (Specify custom role)",
+    ],
+    "HR": [
+        "HR Executive",
+        "HR Analyst",
+        "HR Manager",
+        "Talent Acquisition Specialist",
+        "Learning & Development Specialist",
+        "HR Business Partner",
+        "Other (Specify custom role)",
+    ],
+    "Finance": [
+        "Financial Analyst",
+        "Accountant",
+        "Investment Analyst",
+        "Risk Manager",
+        "Billing & Payroll Specialist",
+        "Audit Associate",
+        "Other (Specify custom role)",
+    ],
+    "Marketing": [
+        "Digital Marketing Specialist",
+        "Content Strategist",
+        "SEO Specialist",
+        "Brand Manager",
+        "Product Marketing Manager",
+        "Marketing Analyst",
+        "Other (Specify custom role)",
+    ],
+    "Sales": [
+        "Business Development Executive",
+        "Account Executive",
+        "Sales Manager",
+        "Client Relationship Manager",
+        "Inside Sales Specialist",
+        "Other (Specify custom role)",
+    ],
+    "Operations": [
+        "Operations Manager",
+        "Supply Chain Analyst",
+        "Business Operations Specialist",
+        "Project Coordinator",
+        "Logistics Manager",
+        "Other (Specify custom role)",
+    ],
+    "Other": [
+        "General Management",
+        "Research Analyst",
+        "Business Consultant",
+        "Operations Specialist",
+        "Other (Specify custom role)",
+    ],
+}
+
+
+def get_department_roles(department: str) -> list[str]:
+    """Returns the list of relevant job roles for the specified department."""
+    dep = (department or "").strip()
+    return DEPARTMENT_ROLES_MAP.get(dep, DEPARTMENT_ROLES_MAP["Other"])
+
+
+ROLE_REQUIRED_SKILLS_MAP: dict[str, list[str]] = {
+    "Python Developer": ["Python 3", "Django / FastAPI", "SQL & Database Design", "Docker & Containers", "Git & CI/CD", "RESTful APIs", "Unit Testing"],
+    "Software Developer": ["Java / C#", "Object-Oriented Design", "Data Structures & Algorithms", "SQL", "Git", "System Design", "Microservices"],
+    "Data Analyst": ["SQL & Relational DBs", "Power BI / Tableau", "Excel & Pivot Tables", "Python (Pandas / NumPy)", "Data Modeling", "Business Intelligence", "Statistical Analysis"],
+    "Web Developer": ["JavaScript / TypeScript", "React / Next.js", "HTML5 & Modern CSS", "Node.js", "Tailwind CSS", "REST & GraphQL", "State Management"],
+    "DevOps Engineer": ["Kubernetes & Docker", "Terraform & IaC", "AWS / Azure Cloud", "CI/CD Pipelines", "Linux Administration", "Prometheus & Grafana", "GitOps"],
+    "Cloud/DevOps Engineer": ["Kubernetes & Docker", "Terraform & IaC", "AWS / Azure Cloud", "CI/CD Pipelines", "Linux Administration", "Prometheus & Grafana", "GitOps"],
+    "AI/ML Engineer": ["Python", "PyTorch / TensorFlow", "Scikit-Learn", "Data Preprocessing", "Model Evaluation", "MLOps & Serving", "Deep Learning"],
+    "Cloud Architect": ["Multi-Cloud Architecture", "Enterprise Security & IAM", "Kubernetes", "Cost Optimization (FinOps)", "System Scalability", "Disaster Recovery", "Microservices Strategy"],
+    "Lead Systems Architect": ["Multi-Cloud Architecture", "Enterprise Security & IAM", "Kubernetes", "Cost Optimization (FinOps)", "System Scalability", "Disaster Recovery", "Microservices Strategy"],
+    "Cybersecurity Analyst": ["Network Security", "Vulnerability Assessment", "SIEM & SOC Operations", "Threat Modeling", "IAM Policies", "Compliance & CIS Benchmarks", "Incident Response"],
+    "QA / Automation Engineer": ["Selenium / Playwright", "Pytest / JUnit", "API Testing (Postman)", "CI/CD Integration", "Test Automation Frameworks", "Performance Testing", "Bug Tracking"],
+    "Database Administrator": ["PostgreSQL / MySQL", "Performance Tuning", "Database Clustering & Replication", "Backup & Recovery", "Security & Encryption", "Query Optimization", "Schema Migration"],
+    "HR Executive": ["Employee Onboarding", "HRIS Maintenance", "Policy Communication", "Leave Administration", "Statutory Compliance", "Workplace Culture"],
+    "HR Analyst": ["HR Metrics & Telemetry", "Workforce Analytics", "Tableau / Excel", "Attrition Modeling", "Compensation Benchmarking", "Survey Analysis"],
+    "HR Manager": ["Talent Strategy", "Employee Relations", "Performance Appraisals", "Organizational Development", "Conflict Resolution", "Labor Laws"],
+    "Talent Acquisition Specialist": ["Candidate Sourcing", "Interviewing & Screening", "ATS Management", "Employer Branding", "Offer Negotiation", "Campus Hiring"],
+    "Financial Analyst": ["Financial Modeling", "Corporate Budgeting", "DCF Valuation", "Advanced Excel / VBA", "Variance Analysis", "Financial Reporting"],
+    "Accountant": ["General Ledger Accounting", "Tax Filing & Compliance", "Bank Reconciliations", "ERP Systems (SAP / NetSuite)", "Auditing Standards", "Accounts Payable/Receivable"],
+    "Digital Marketing Specialist": ["SEO / SEM Strategy", "Google Analytics 4", "Paid Ad Campaigns (PPC)", "Content Marketing", "Email Automation", "Conversion Rate Optimization"],
+    "Project Manager": ["Agile / Scrum Frameworks", "Sprint Planning", "Jira & Confluence", "Risk Management", "Stakeholder Communication", "Resource Allocation"],
+    "Business Analyst": ["Requirements Gathering", "Process Flow Mapping", "User Stories & Acceptance Criteria", "SQL & Data Analysis", "Stakeholder Alignment", "Functional Testing"],
+}
+
+
+def get_role_required_skills(role: str, department: str = "IT") -> list[str]:
+    """Returns standard core competencies for the target role track."""
+    clean_role = (role or "").strip()
+    if clean_role in ROLE_REQUIRED_SKILLS_MAP:
+        return ROLE_REQUIRED_SKILLS_MAP[clean_role]
+    for k, skills in ROLE_REQUIRED_SKILLS_MAP.items():
+        if k.lower() in clean_role.lower() or clean_role.lower() in k.lower():
+            return skills
+    dept_defaults = {
+        "IT": ["Core Programming", "System Architecture", "Cloud Infrastructure", "Version Control & Git", "Problem Solving", "API Design"],
+        "HR": ["Talent Management", "Employee Relations", "HRIS Platforms", "Communication Skills", "Compliance & Ethics"],
+        "Finance": ["Financial Analysis", "Budgeting & Planning", "Spreadsheets & Modeling", "Regulatory Reporting", "Risk Management"],
+        "Marketing": ["Digital Strategy", "Audience Research", "Campaign Management", "Content Creation", "Analytics & Attribution"],
+        "Sales": ["Client Relationship Management", "Pipeline Forecasting", "Negotiation", "B2B Sales Strategy", "Account Management"],
+        "Operations": ["Process Optimization", "Supply Chain Management", "Resource Planning", "Quality Assurance", "Vendor Management"],
+    }
+    return dept_defaults.get(department, ["Domain Expertise", "Strategic Planning", "Project Execution", "Cross-Functional Collaboration", "Continuous Improvement"])
+
+
+def get_target_role(user_id: int) -> dict[str, Any] | None:
+    """Retrieves target career and professional details for a user."""
+    if not user_id:
+        return None
+    try:
+        with connect() as db:
+            row = db.execute("SELECT * FROM user_target_roles WHERE user_id=?", (user_id,)).fetchone()
+            if row:
+                return dict(row)
+            # Fallback to profiles table if user_target_roles row doesn't exist yet
+            prof = db.execute("SELECT * FROM profiles WHERE user_id=?", (user_id,)).fetchone()
+            if prof and (prof["target_role"] or prof["career_goal"]):
+                p = dict(prof)
+                exp_val = p.get("years_experience", 0)
+                exp_str = f"{int(exp_val)} years" if exp_val else "Fresher"
+                return {
+                    "user_id": user_id,
+                    "employment_status": "Employed" if p.get("job_title") else "Fresher",
+                    "current_department": p.get("department", "IT") or "IT",
+                    "current_designation": p.get("job_title", ""),
+                    "total_experience": exp_str,
+                    "current_organization": p.get("company", ""),
+                    "target_department": "IT",
+                    "target_role": p.get("target_role", ""),
+                    "target_career_level": p.get("target_level", "Mid-level") or "Mid-level",
+                    "preferred_industry": p.get("target_industry", "IT") or "IT",
+                    "preferred_work_mode": "Hybrid",
+                    "career_goal": p.get("career_goal", ""),
+                    "short_term_goal": "",
+                    "long_term_goal": "",
+                    "achievement_timeline": "6 Months",
+                    "required_skills": "",
+                    "created_at": p.get("updated_at", ""),
+                    "updated_at": p.get("updated_at", ""),
+                }
+            return None
+    except Exception as e:
+        logger.error("Error retrieving target role for user %s: %s", user_id, e)
+        return None
+
+
+def save_target_role(user_id: int, data: dict[str, Any]) -> tuple[bool, str]:
+    """Validates and persists target career details to SQLite and synchronizes profile tables."""
+    if not user_id:
+        return False, "Invalid user ID."
+
+    # Validate essential career fields
+    tgt_dept = str(data.get("target_department", "")).strip()
+    if not tgt_dept:
+        return False, "Target department is required."
+
+    tgt_role = str(data.get("target_role", "")).strip()
+    if not tgt_role:
+        return False, "Target job role is required."
+
+    tgt_lvl = str(data.get("target_career_level", "")).strip()
+    if not tgt_lvl:
+        return False, "Target career level is required."
+
+    pref_ind = str(data.get("preferred_industry", "")).strip()
+    if not pref_ind:
+        return False, "Preferred industry is required."
+
+    pref_mode = str(data.get("preferred_work_mode", "")).strip()
+    if not pref_mode:
+        return False, "Preferred work mode is required."
+
+    car_goal = str(data.get("career_goal", "")).strip()
+    if not car_goal:
+        return False, "Primary career goal is required."
+
+    # Auto-fill current employment details from profile / work details if missing from data
+    if "employment_status" not in data:
+        existing_work = get_employee_work_details(user_id) or {}
+        existing_prof = get_profile(user_id) or {}
+        emp_status = "Employed" if (existing_work.get("designation") or existing_prof.get("job_title")) else "Fresher"
+    else:
+        emp_status = str(data.get("employment_status", "")).strip()
+        if not emp_status:
+            return False, "Employment status is required."
+
+    if "current_department" not in data:
+        existing_work = get_employee_work_details(user_id) or {}
+        existing_prof = get_profile(user_id) or {}
+        curr_dept = existing_work.get("department") or existing_prof.get("department") or "IT"
+    else:
+        curr_dept = str(data.get("current_department", "")).strip()
+        if not curr_dept:
+            return False, "Current department is required."
+
+    if "total_experience" not in data:
+        existing_prof = get_profile(user_id) or {}
+        exp_val = existing_prof.get("years_experience", 0)
+        tot_exp = f"{int(exp_val)} years" if exp_val else "1–3 years"
+    else:
+        tot_exp = str(data.get("total_experience", "")).strip()
+        if not tot_exp:
+            return False, "Total work experience is required."
+
+    curr_desig = str(data.get("current_designation", "")).strip()
+    curr_org = str(data.get("current_organization", "")).strip()
+    st_goal = str(data.get("short_term_goal", "")).strip()
+    lt_goal = str(data.get("long_term_goal", "")).strip()
+
+    ach_timeline = str(data.get("achievement_timeline", "6 Months") or "6 Months").strip()
+    req_skills = data.get("required_skills", "")
+    if isinstance(req_skills, list):
+        req_skills = ", ".join(req_skills)
+    req_skills = str(req_skills or "").strip()
+
+    now_iso = datetime.now().isoformat()
+
+    try:
+        with connect() as db:
+            # 1. Save or update user_target_roles
+            existing = db.execute("SELECT created_at FROM user_target_roles WHERE user_id=?", (user_id,)).fetchone()
+            created_at = existing["created_at"] if existing else now_iso
+
+            db.execute("""
+                INSERT OR REPLACE INTO user_target_roles(
+                    user_id, employment_status, current_department, current_designation,
+                    total_experience, current_organization, target_department, target_role,
+                    target_career_level, preferred_industry, preferred_work_mode,
+                    career_goal, short_term_goal, long_term_goal, achievement_timeline, required_skills,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                user_id, emp_status, curr_dept, curr_desig, tot_exp, curr_org,
+                tgt_dept, tgt_role, tgt_lvl, pref_ind, pref_mode,
+                car_goal, st_goal, lt_goal, ach_timeline, req_skills, created_at, now_iso
+            ))
+
+            # 2. Synchronize with profiles table
+            prof_check = db.execute("SELECT user_id FROM profiles WHERE user_id=?", (user_id,)).fetchone()
+            if prof_check:
+                db.execute("""
+                    UPDATE profiles SET 
+                        target_role = ?,
+                        target_level = ?,
+                        target_industry = ?,
+                        career_goal = ?,
+                        department = CASE WHEN ? != '' THEN ? ELSE department END,
+                        job_title = CASE WHEN ? != '' THEN ? ELSE job_title END,
+                        company = CASE WHEN ? != '' THEN ? ELSE company END,
+                        updated_at = ?
+                    WHERE user_id = ?
+                """, (
+                    tgt_role, tgt_lvl, pref_ind, car_goal,
+                    curr_dept, curr_dept,
+                    curr_desig, curr_desig,
+                    curr_org, curr_org,
+                    now_iso, user_id
+                ))
+            else:
+                db.execute("""
+                    INSERT INTO profiles(
+                        user_id, target_role, target_level, target_industry, career_goal,
+                        department, job_title, company, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    user_id, tgt_role, tgt_lvl, pref_ind, car_goal,
+                    curr_dept, curr_desig, curr_org, now_iso
+                ))
+
+            # 3. Synchronize with employee_work_details safely:
+            # Preserve existing work process goals if already present in work details,
+            # populating them only if empty (preventing career goals from overwriting work process goals).
+            work_check = db.execute("SELECT user_id, short_term_goals, long_term_goals FROM employee_work_details WHERE user_id=?", (user_id,)).fetchone()
+            if work_check:
+                existing_st = (work_check["short_term_goals"] or "").strip()
+                existing_lt = (work_check["long_term_goals"] or "").strip()
+                final_st = existing_st if existing_st else st_goal
+                final_lt = existing_lt if existing_lt else lt_goal
+                db.execute("""
+                    UPDATE employee_work_details SET 
+                        department = CASE WHEN ? != '' THEN ? ELSE department END,
+                        designation = CASE WHEN ? != '' THEN ? ELSE designation END,
+                        short_term_goals = ?,
+                        long_term_goals = ?,
+                        updated_at = ?
+                    WHERE user_id = ?
+                """, (
+                    curr_dept, curr_dept,
+                    curr_desig, curr_desig,
+                    final_st,
+                    final_lt,
+                    now_iso, user_id
+                ))
+            else:
+                db.execute("""
+                    INSERT INTO employee_work_details(
+                        user_id, department, designation, short_term_goals, long_term_goals, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                """, (
+                    user_id, curr_dept, curr_desig, st_goal, lt_goal, now_iso
+                ))
+
+        return True, "Target career details saved successfully."
+    except Exception as e:
+        logger.error("Error saving target role for user %s: %s", user_id, e)
+        return False, f"Database error: {e}"
+
+
 

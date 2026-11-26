@@ -195,7 +195,7 @@ def test_registration_validation_rules():
 
 
 def test_registration_success_and_login():
-    """Verify completing registration creates user in backend and routes to Dashboard."""
+    """Verify completing registration creates user, redirects to Login with message, and then signs in."""
     unique_email = f"user-{uuid.uuid4().hex[:8]}@company.com"
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["current_page"] = "Login"
@@ -210,8 +210,21 @@ def test_registration_success_and_login():
     at.button(key="btn_register_submit").click()
     at.run()
 
+    # Must NOT automatically log in; redirects to Login page with success message
+    assert at.session_state.get("is_authenticated") is False
+    assert at.session_state.get("auth_tab") == "signin"
+    assert at.session_state.get("current_page") == "Login"
+    all_success_texts = [s.value for s in at.success]
+    assert any("Account created successfully! Please log in to continue." in s for s in all_success_texts)
+
+    # Log in using newly created credentials
+    at.text_input(key="login_password_input").input("ValidPass123")
+    at.button(key="btn_login_submit").click()
+    at.run()
+
+    # Now authenticated and directed to mandatory Initial Assessment
     assert at.session_state["is_authenticated"] is True
-    assert at.session_state["current_page"] == "Dashboard"
+    assert at.session_state["current_page"] == "Assessment Center"
     assert at.session_state["employee"]["name"] == "Alex Rivera"
 
 
@@ -317,15 +330,19 @@ def test_forgot_password_form_submission_and_back():
     assert len(at.error) > 0
     assert "not registered" in at.error[0].value
 
-    # Registered email
-    at.text_input(key="forgot_email_input").input("eleanor.vance@talentsphere.io")
+    # Registered email -> direct browser navigation to reset form
+    from services.core import register
+    fresh_email = f"forgot-back-{uuid.uuid4().hex[:8]}@example.com"
+    register("Forgot Back User", fresh_email, "InitialPass123")
+    at.text_input(key="forgot_email_input").input(fresh_email)
     at.button(key="btn_forgot_submit").click()
     at.run()
-    assert len(at.success) > 0
-    assert "terminal" in at.success[0].value.lower() or "reset link" in at.success[0].value.lower()
+    assert at.session_state["auth_tab"] == "reset"
+    assert "reset_token" in at.query_params
+    assert at.text_input(key="reset_new_password_input") is not None
 
     # Return to sign in
-    at.button(key="link_forgot_to_signin").click()
+    at.button(key="link_reset_to_signin").click()
     at.run()
     assert at.session_state["auth_tab"] == "signin"
 
@@ -380,6 +397,12 @@ def test_reset_password_valid_token_ui_flow():
     at.text_input(key="reset_new_password_input").input("NewValidPass123")
     at.text_input(key="reset_confirm_password_input").input("NewValidPass123")
     at.button(key="btn_reset_submit").click()
+    at.run()
+
+    # Success screen with Return to Login button
+    assert len(at.success) > 0
+    assert at.button(key="btn_return_to_login") is not None
+    at.button(key="btn_return_to_login").click()
     at.run()
 
     assert at.session_state["auth_tab"] == "signin"
@@ -449,14 +472,15 @@ def test_session_restoration_from_persistent_session():
 
 
 def test_forgot_password_end_to_end_all_7_cases(capsys):
-    """Verifies all 7 test cases specified in the requirements:
+    """Verifies all test cases specified in the requirements:
     1. Unregistered email -> error message; no reset URL in terminal.
-    2. Registered email -> generates token & prints reset URL in terminal.
-    3. Open reset URL -> displays password reset form.
-    4. Submit valid new password & confirm -> updates password.
-    5. Reuse same URL -> rejects already-used token.
+    2. Registered email -> automatically navigates to Reset Password in same browser, no URL in terminal.
+    3. Displays password reset form with valid token.
+    4. Submit valid new password & confirm -> updates password & displays success + return to login button.
+    5. Reuse same URL/token -> rejects already-used token.
     6. Expired / invalid token -> displays appropriate error.
     7. Login works with new password.
+    8. No terminal printing.
     """
     from services.core import register, login
     unique_email = f"e2e-user-{uuid.uuid4().hex[:8]}@example.com"
@@ -479,8 +503,9 @@ def test_forgot_password_end_to_end_all_7_cases(capsys):
     assert "not registered" in at1.error[0].value.lower()
     captured1 = capsys.readouterr()
     assert "Password reset URL:" not in captured1.out
+    assert "reset_token=" not in captured1.out
 
-    # 2. Registered email check
+    # 2. Registered email check -> Direct browser navigation
     at2 = AppTest.from_file(APP_PATH, default_timeout=30)
     at2.session_state["current_page"] = "Login"
     at2.session_state["auth_tab"] = "forgot"
@@ -488,32 +513,34 @@ def test_forgot_password_end_to_end_all_7_cases(capsys):
     at2.text_input(key="forgot_email_input").input(unique_email)
     at2.button(key="btn_forgot_submit").click()
     at2.run()
-    assert len(at2.success) > 0
+    # Confirm NO reset URL or token was printed to the terminal
     captured2 = capsys.readouterr()
-    assert "Password reset URL: http" in captured2.out
-    assert "?reset_token=" in captured2.out
+    assert "Password reset URL:" not in captured2.out
+    assert "reset_token=" not in captured2.out
 
-    # Extract the token printed in terminal
-    line = next(l for l in captured2.out.splitlines() if "Password reset URL:" in l)
-    raw_token = line.split("?reset_token=")[-1].strip()
-
-    # 3. Open that URL -> displays password-reset form
-    at3 = AppTest.from_file(APP_PATH, default_timeout=30)
-    at3.session_state["current_page"] = "Login"
-    at3.session_state["auth_tab"] = "reset"
-    at3.session_state["reset_token"] = raw_token
-    at3.run()
-    assert at3.text_input(key="reset_new_password_input") is not None
-    assert at3.button(key="btn_reset_submit") is not None
+    # 3. Direct browser navigation to reset password form in same browser session
+    assert at2.session_state["auth_tab"] == "reset"
+    raw_token = at2.query_params.get("reset_token")
+    assert raw_token is not None and len(raw_token) > 0
+    assert at2.text_input(key="reset_new_password_input") is not None
+    assert at2.button(key="btn_reset_submit") is not None
 
     # 4. Submit valid new password and confirmation -> update successfully
-    at3.text_input(key="reset_new_password_input").input(new_pass)
-    at3.text_input(key="reset_confirm_password_input").input(new_pass)
-    at3.button(key="btn_reset_submit").click()
-    at3.run()
-    assert at3.session_state["auth_tab"] == "signin"
+    at2.text_input(key="reset_new_password_input").input(new_pass)
+    at2.text_input(key="reset_confirm_password_input").input(new_pass)
+    at2.button(key="btn_reset_submit").click()
+    at2.run()
+    # Verifies success message and Return to Login button
+    assert len(at2.success) > 0
+    assert at2.button(key="btn_return_to_login") is not None
+    assert "reset_token" not in at2.query_params
 
-    # 5. Reuse the same URL -> reject already-used token
+    # Click Return to Login button
+    at2.button(key="btn_return_to_login").click()
+    at2.run()
+    assert at2.session_state["auth_tab"] == "signin"
+
+    # 5. Reuse the same URL / token -> reject already-used token
     at4 = AppTest.from_file(APP_PATH, default_timeout=30)
     at4.session_state["current_page"] = "Login"
     at4.session_state["auth_tab"] = "reset"
@@ -530,7 +557,25 @@ def test_forgot_password_end_to_end_all_7_cases(capsys):
     at5.run()
     assert at5.button(key="btn_req_new_link") is not None
 
-    # 7. Verify login works with new password, and old password fails
+    # 7. Expired token -> displays appropriate error
+    from datetime import datetime, timedelta
+    from services.core import connect
+    import hashlib, secrets
+    with connect() as db:
+        user_row = db.execute("SELECT id FROM users WHERE email=?", (unique_email,)).fetchone()
+        past = (datetime.now() - timedelta(minutes=10)).isoformat()
+        exp_raw = secrets.token_urlsafe(32)
+        exp_hash = hashlib.sha256(exp_raw.encode("utf-8")).hexdigest()
+        db.execute("INSERT INTO password_resets(user_id, token_hash, expires_at, used, created_at) VALUES(?,?,?,0,?)",
+                   (user_row["id"], exp_hash, past, past))
+    at6 = AppTest.from_file(APP_PATH, default_timeout=30)
+    at6.session_state["current_page"] = "Login"
+    at6.session_state["auth_tab"] = "reset"
+    at6.session_state["reset_token"] = exp_raw
+    at6.run()
+    assert at6.button(key="btn_req_new_link") is not None
+
+    # 8. Verify login works with new password, and old password fails
     assert login(unique_email, initial_pass) is None
     logged_in_user = login(unique_email, new_pass)
     assert logged_in_user is not None
@@ -695,7 +740,7 @@ def test_suggestions_display_topic_titles_only():
 
 
 def test_profile_section_order_suggestions_below_a_and_b():
-    """Verify order: Section A, Section B, Section C (Education in Tab 1), Suggestions at bottom."""
+    """Verify order: Section A, Section B, Section C, Section D, Section E, Section F; Suggestions moved to Dashboard."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = 1
@@ -707,17 +752,24 @@ def test_profile_section_order_suggestions_below_a_and_b():
     pos_sec_a = all_html.find("Section A: Employee Details")
     pos_sec_b = all_html.find("Section B: Process & Goals")
     pos_sec_c = all_html.find("Section C: Task Management")
-    pos_sug = all_html.find("Suggestions & Improvements")
+    pos_sec_d = all_html.find("Section D: Challenges & Support")
+    pos_sec_e = all_html.find("Section E: Overall Work Progress")
+    pos_sec_f = all_html.find("Section F: Resume Ingestion & Profile Completeness")
 
     assert pos_sec_a != -1, "Section A: Employee Details should be present"
     assert pos_sec_b != -1, "Section B: Process & Goals should be present"
     assert pos_sec_c != -1, "Section C: Task Management should be present and visible"
-    assert pos_sug != -1, "Suggestions & Improvements should be present"
+    assert pos_sec_d != -1, "Section D: Challenges & Support should be present"
+    assert pos_sec_e != -1, "Section E: Overall Work Progress should be present"
+    assert pos_sec_f != -1, "Section F: Resume Ingestion & Profile Completeness should be present"
 
-    # Crucial verification: Suggestions appears below Section A, B, and C
+    # Crucial verification: Sections in strict sequence and Suggestions removed from Profile
     assert pos_sec_a < pos_sec_b, "Section A must precede Section B"
     assert pos_sec_b < pos_sec_c, "Section B must precede Section C"
-    assert pos_sec_c < pos_sug, "Suggestions must appear below Section C at the bottom of the page"
+    assert pos_sec_c < pos_sec_d, "Section C must precede Section D"
+    assert pos_sec_d < pos_sec_e, "Section D must precede Section E"
+    assert pos_sec_e < pos_sec_f, "Section E must precede Section F"
+    assert "Suggestions & Improvements" not in all_html, "Suggestions must be removed from Profile"
 
 
 def test_sidebar_branding_and_no_navigation_label():
@@ -855,11 +907,11 @@ def test_suggestions_recommendation_status_and_persistence():
 
 
 def test_suggestions_ui_cards_and_dynamic_summary():
-    """Verify Suggestions & Improvements UI cards display topics, status dropdowns, and progress summary."""
+    """Verify Suggestions & Improvements UI cards display topics, status dropdowns, and progress summary on Dashboard."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = 1
-    at.session_state["current_page"] = "Employee Profile"
+    at.session_state["current_page"] = "Dashboard"
     at.run()
     assert not at.exception
 
