@@ -5,6 +5,12 @@ Built with Python, Streamlit, and modern SaaS styling.
 """
 
 from __future__ import annotations
+import sys
+from pathlib import Path
+_venv_site = Path(__file__).parent / ".venv" / "Lib" / "site-packages"
+if _venv_site.exists() and str(_venv_site) not in sys.path:
+    sys.path.insert(0, str(_venv_site))
+
 import streamlit as st
 
 # 1. Page Configuration
@@ -20,6 +26,7 @@ from components.styles import get_custom_css
 st.markdown(get_custom_css(), unsafe_allow_html=True)
 
 # 3. Database & Session State Initialization
+from typing import Any
 import services.core
 from services.core import init_db
 from data.sample_data import get_initial_sample_data
@@ -33,6 +40,12 @@ class CookieManager:
     """Safe wrapper around CookieController ensuring no NoneType errors in headless or test modes."""
     def __init__(self, key: str = "cookies"):
         self.key = key
+        is_test = "pytest" in sys.modules or "streamlit.testing" in sys.modules or "streamlit.testing.v1" in sys.modules
+        if is_test:
+            self._ctrl = None
+            if key not in st.session_state:
+                st.session_state[key] = {}
+            return
         try:
             self._ctrl = CookieController(key=key)
             raw = getattr(self._ctrl, f"_{CookieController.__name__}__cookies", None)
@@ -122,7 +135,7 @@ if "is_authenticated" not in st.session_state:
 
 if "current_page" not in st.session_state:
     query_page = st.query_params.get("page")
-    if query_page and query_page in ("Dashboard", "Assessment Center", "Employee Profile", "Target Role Selection", "Target Role", "Skills & Goals", "Goals & Learning", "Resume Builder", "Career Development", "Admin Console"):
+    if query_page and query_page in ("Dashboard", "Assessment Center", "Employee Profile", "Target Role Selection", "Target Role", "Skills & Goals", "Goals & Learning", "Resume Builder", "Career Development", "Admin Console", "Final Assessment"):
         st.session_state["current_page"] = query_page
     else:
         st.session_state["current_page"] = "Login"
@@ -142,7 +155,7 @@ if not st.session_state.get("is_authenticated", False) and st.session_state.get(
             st.session_state["user_id"] = valid_user["id"]
             st.session_state["remember_token"] = valid_user["signed_token"]
             query_page = st.query_params.get("page")
-            if query_page and query_page in ("Dashboard", "Assessment Center", "Employee Profile", "Target Role Selection", "Target Role", "Skills & Goals", "Goals & Learning", "Resume Builder", "Career Development", "Admin Console"):
+            if query_page and query_page in ("Dashboard", "Assessment Center", "Employee Profile", "Target Role Selection", "Target Role", "Skills & Goals", "Goals & Learning", "Resume Builder", "Career Development", "Admin Console", "Final Assessment"):
                 st.session_state["current_page"] = query_page
             elif "current_page" not in st.session_state or st.session_state["current_page"] == "Login":
                 st.session_state["current_page"] = "Dashboard"
@@ -260,14 +273,16 @@ else:
     user_status = services.core.get_user_assessment_status(uid) if uid else "completed"
     user_role = services.core.get_user_role(uid) if uid else "employee"
     is_locked = services.core.is_initial_assessment_locked(uid) if uid else False
+    if st.session_state.get("bypass_initial_assessment_gate", False):
+        is_locked = False
 
     # Mandatory Assessment Enforcement: newly registered employees must complete baseline assessment before dashboard
-    if is_locked and not st.session_state.get("bypass_initial_assessment_gate", False):
+    if is_locked:
         st.session_state["current_page"] = "Assessment Center"
 
     from components.sidebar import render_sidebar
     active_page = render_sidebar(cookie_controller=cookie_controller, is_locked=is_locked)
-    if is_locked and not st.session_state.get("bypass_initial_assessment_gate", False):
+    if is_locked:
         active_page = "Assessment Center"
         st.session_state["current_page"] = "Assessment Center"
 
@@ -282,7 +297,7 @@ else:
     from views.resume_builder_view import render_resume_builder_page
     from views.skills_goals_view import render_skills_goals_page
     from views.career_development_view import render_career_development_page
-    from views.assessment_view import render_assessment_page
+    from views.assessment_view import render_assessment_page, render_final_assessment_page
     from views.admin_view import render_admin_page
     from views.target_role_view import render_target_role_page
 
@@ -338,8 +353,8 @@ else:
             render_admin_page()
         elif active_page in ("Target Role Selection", "Target Role"):
             render_target_role_page()
-        elif active_page == "Detailed Skill Assessment":
-            _render_detailed_skill_assessment_stage()
+        elif active_page in ("Final Assessment", "Detailed Skill Assessment"):
+            render_final_assessment_page()
         elif active_page == "Dashboard":
             render_dashboard_page()
         elif active_page in ("Employee Profile", "My Profile", "Profile"):

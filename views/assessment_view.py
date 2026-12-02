@@ -168,85 +168,183 @@ def _get_assessment_neon_css() -> str:
         box-shadow: 0 0 12px rgba(168, 85, 247, 0.3);
     }
 
-    /* 2 x 2 Balanced Spacious Grid Layout for Desktop (Scoped strictly to main view) */
+    .ts-neon-final-pill {
+        display: inline-flex;
+        align-items: center;
+        background: rgba(168, 85, 247, 0.16);
+        border: 1.5px solid rgba(168, 85, 247, 0.55);
+        color: #C084FC;
+        border-radius: 20px;
+        padding: 0.3rem 0.85rem;
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        box-shadow: 0 0 14px rgba(168, 85, 247, 0.35);
+    }
+
+    /* Outer Streamlit Radio Container - Force 100% Full Width across All Questions */
+    div[class*="st-key-init_q_radio_"],
+    div[class*="st-key-final_q_radio_"],
+    section[data-testid="stMain"] div[data-testid="stRadio"],
+    div[data-testid="stMainBlockContainer"] div[data-testid="stRadio"],
+    div.main div[data-testid="stRadio"],
+    div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) {
+        width: 100% !important;
+        max-width: 100% !important;
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 0 1.25rem 0 !important;
+        box-shadow: none !important;
+    }
+
+    div[class*="st-key-init_q_radio_"] > div,
+    div[class*="st-key-final_q_radio_"] > div,
+    section[data-testid="stMain"] div[data-testid="stRadio"] > div,
+    div[data-testid="stMainBlockContainer"] div[data-testid="stRadio"] > div,
+    div.main div[data-testid="stRadio"] > div,
+    div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) > div {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-shadow: none !important;
+    }
+
+    /* 2 x 2 Balanced Spacious Grid Layout for Desktop Across All Questions */
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"],
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"],
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"],
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"],
     section[data-testid="stMain"] div[class*="st-key-init_q_radio_"] div[role="radiogroup"],
+    section[data-testid="stMain"] div[class*="st-key-final_q_radio_"] div[role="radiogroup"],
     div[data-testid="stMainBlockContainer"] div[class*="st-key-init_q_radio_"] div[role="radiogroup"],
+    div[data-testid="stMainBlockContainer"] div[class*="st-key-final_q_radio_"] div[role="radiogroup"],
     div[data-testid="stAppViewContainer"] div[class*="st-key-init_q_radio_"] div[role="radiogroup"],
+    div[data-testid="stAppViewContainer"] div[class*="st-key-final_q_radio_"] div[role="radiogroup"],
     section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"],
     div.main div[data-testid="stRadio"] div[role="radiogroup"],
-    div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] {
+    div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"],
+    div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) [data-testid="stRadioGroup"] {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         grid-auto-rows: 1fr !important;
-        gap: 1.25rem 1.4rem !important;
+        gap: 1.35rem 1.6rem !important;
         width: 100% !important;
-        margin-top: 1rem !important;
+        max-width: 100% !important;
+        margin-top: 1.25rem !important;
         margin-bottom: 2rem !important;
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
     }
 
     @media (max-width: 768px) {
         div[class*="st-key-init_q_radio_"] div[role="radiogroup"],
+        div[class*="st-key-final_q_radio_"] div[role="radiogroup"],
+        div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"],
+        div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"],
         section[data-testid="stMain"] div[class*="st-key-init_q_radio_"] div[role="radiogroup"],
+        section[data-testid="stMain"] div[class*="st-key-final_q_radio_"] div[role="radiogroup"],
         div[data-testid="stMainBlockContainer"] div[class*="st-key-init_q_radio_"] div[role="radiogroup"],
+        div[data-testid="stMainBlockContainer"] div[class*="st-key-final_q_radio_"] div[role="radiogroup"],
         div[data-testid="stAppViewContainer"] div[class*="st-key-init_q_radio_"] div[role="radiogroup"],
+        div[data-testid="stAppViewContainer"] div[class*="st-key-final_q_radio_"] div[role="radiogroup"],
         section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"],
         div.main div[data-testid="stRadio"] div[role="radiogroup"],
-        div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] {
+        div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"],
+        div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) [data-testid="stRadioGroup"] {
             grid-template-columns: 1fr !important;
             gap: 1rem !important;
         }
     }
 
+    /* Hide Default Radio Bullet Indicators */
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label div:first-child,
-    section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label div:first-child,
-    div.main div[data-testid="stRadio"] div[role="radiogroup"] label div:first-child,
-    div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label div:first-child {
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label div:first-child,
+    div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label > div:first-child:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])),
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label > div:first-child:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])),
+    div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label input[type="radio"],
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label input[type="radio"],
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label > div:first-child:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])),
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label > div:first-child:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])),
+    section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label > div:first-child:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])),
+    div.main div[data-testid="stRadio"] div[role="radiogroup"] label > div:first-child:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])),
+    div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label > div:first-child:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])),
+    div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label input[type="radio"] {
         display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
 
-    /* Option Boxes: Significantly Wider, Taller, Spacious with Equal Dimensions */
+    /* Option Boxes: Generously Sized, High Visibility, Equal Dimensions, Vertically & Horizontally Centered */
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label,
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label,
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label,
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label,
     section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label,
     div.main div[data-testid="stRadio"] div[role="radiogroup"] label,
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label {
         display: flex !important;
         align-items: center !important;
+        justify-content: center !important;
         min-height: 110px !important;
         height: 100% !important;
         width: 100% !important;
         box-sizing: border-box !important;
-        padding: 1.4rem 1.75rem !important;
+        padding: 1.5rem 2rem !important;
         margin: 0 !important;
-        background: rgba(11, 15, 26, 0.92) !important;
-        border: 1.8px solid rgba(0, 210, 255, 0.35) !important;
+        background: rgba(11, 15, 26, 0.94) !important;
+        border: 2px solid rgba(0, 210, 255, 0.35) !important;
         border-radius: 16px !important;
         cursor: pointer !important;
         transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), inset 0 0 10px rgba(0, 210, 255, 0.04) !important;
+        text-align: center !important;
     }
 
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"],
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"],
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label div[data-testid="stMarkdownContainer"],
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label div[data-testid="stMarkdownContainer"],
     section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"],
     div.main div[data-testid="stRadio"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"],
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] {
         width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
     }
 
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label div[data-testid="stMarkdownContainer"] p,
     section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p,
     div.main div[data-testid="stRadio"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p,
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p {
-        font-size: 1.08rem !important;
-        font-weight: 500 !important;
+        font-size: 1.15rem !important;
+        font-weight: 600 !important;
         color: #E2E8F0 !important;
         margin: 0 !important;
         line-height: 1.6 !important;
         word-break: break-word !important;
+        text-align: center !important;
     }
 
     /* Option Hover State */
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label:hover,
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label:hover,
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label:hover,
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label:hover,
     section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label:hover,
     div.main div[data-testid="stRadio"] div[role="radiogroup"] label:hover,
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label:hover {
@@ -257,6 +355,9 @@ def _get_assessment_neon_css() -> str:
     }
 
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label:hover div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label:hover div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label:hover div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label:hover div[data-testid="stMarkdownContainer"] p,
     section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label:hover div[data-testid="stMarkdownContainer"] p,
     div.main div[data-testid="stRadio"] div[role="radiogroup"] label:hover div[data-testid="stMarkdownContainer"] p,
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label:hover div[data-testid="stMarkdownContainer"] p {
@@ -266,28 +367,64 @@ def _get_assessment_neon_css() -> str:
     /* Selected Option - Distinct Vibrant Neon Glow */
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label:has(input:checked),
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label[data-checked="true"],
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label:has(input:checked),
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label[data-checked="true"],
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label:has(input:checked),
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label[data-checked="true"],
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label:has(input:checked),
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label[data-checked="true"],
     section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked),
     div.main div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked),
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label:has(input:checked),
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label[data-checked="true"] {
         border: 2px solid #00D2FF !important;
-        background: linear-gradient(135deg, rgba(0, 210, 255, 0.22) 0%, rgba(168, 85, 247, 0.25) 50%, rgba(236, 72, 153, 0.2) 100%) !important;
+        background: linear-gradient(135deg, rgba(0, 210, 255, 0.25) 0%, rgba(168, 85, 247, 0.3) 50%, rgba(236, 72, 153, 0.25) 100%) !important;
         box-shadow: 
-            0 0 25px rgba(0, 210, 255, 0.75),
-            0 0 45px rgba(168, 85, 247, 0.45),
-            inset 0 0 15px rgba(0, 210, 255, 0.3) !important;
+            0 0 30px rgba(0, 210, 255, 0.8),
+            0 0 50px rgba(168, 85, 247, 0.5),
+            inset 0 0 18px rgba(0, 210, 255, 0.3) !important;
         transform: translateY(-2px) !important;
     }
 
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label:has(input:checked) div[data-testid="stMarkdownContainer"] p,
     div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label[data-checked="true"] div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label:has(input:checked) div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label[data-checked="true"] div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label:has(input:checked) div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-init_q_radio_"] [data-testid="stRadioGroup"] label[data-checked="true"] div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label:has(input:checked) div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-final_q_radio_"] [data-testid="stRadioGroup"] label[data-checked="true"] div[data-testid="stMarkdownContainer"] p,
     section[data-testid="stMain"] div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) div[data-testid="stMarkdownContainer"] p,
     div.main div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) div[data-testid="stMarkdownContainer"] p,
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label:has(input:checked) div[data-testid="stMarkdownContainer"] p,
     div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label[data-checked="true"] div[data-testid="stMarkdownContainer"] p {
         color: #FFFFFF !important;
         font-weight: 700 !important;
-        text-shadow: 0 0 10px rgba(0, 210, 255, 0.5) !important;
+        text-shadow: 0 0 12px rgba(0, 210, 255, 0.6) !important;
+    }
+
+    @media (max-width: 768px) {
+        .ts-neon-assessment-wrapper {
+            padding: 1.15rem !important;
+            border-radius: 14px !important;
+        }
+        .ts-neon-question-inner {
+            padding: 1.35rem 1.25rem !important;
+        }
+        .ts-neon-question-text {
+            font-size: 1.15rem !important;
+        }
+        div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label,
+        div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label,
+        div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label {
+            min-height: 80px !important;
+            padding: 1.1rem 1.4rem !important;
+        }
+        div[class*="st-key-init_q_radio_"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p,
+        div[class*="st-key-final_q_radio_"] div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p,
+        div[data-testid="stRadio"]:not(section[data-testid="stSidebar"] *) div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p {
+            font-size: 1rem !important;
+        }
     }
 
     /* Completion Popup Overlay & Card with Cyan, Blue, Purple Glowing Borders */
@@ -792,10 +929,11 @@ def _render_completion_popup(uid: int) -> None:
 
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
-        if st.button("Continue to Assessment Center", key="btn_continue_to_assessment_center", type="primary", use_container_width=True):
+        if st.button("Continue to Dashboard ➔", key="btn_continue_to_assessment_center", type="primary", use_container_width=True):
             st.session_state["show_assessment_completion_popup"] = False
             st.session_state["just_completed_assessment"] = False
-            st.session_state["current_page"] = "Assessment Center"
+            st.session_state["_balloons_triggered_for_assessment"] = False
+            st.session_state["current_page"] = "Dashboard"
             st.rerun()
 
 
@@ -941,5 +1079,628 @@ def _render_completed_assessment_center(uid: int) -> None:
                 <div style="padding: 0.6rem 0.8rem; margin-bottom: 0.4rem; background: #161A29; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #CBD5E1;">
                     <div><b>{att_type} Assessment</b> · {att_score}/{att_max} ({att_pct}%)</div>
                     <div><span style="color: #00D2FF; font-weight: 700;">{att_lvl}</span> · <span style="color: #64748B;">{att_date}</span></div>
+                </div>
+                """)
+
+
+# =============================================================================
+# FINAL ASSESSMENT — Role-Specific Competency Evaluation
+# =============================================================================
+
+def render_final_assessment_page() -> None:
+    """Entry point for the Final Assessment Center.
+
+    Shows final assessment results if the user has already completed it,
+    or runs the final assessment flow if they haven't.
+    """
+    uid = st.session_state.get("user_id")
+    if not uid:
+        st.warning("Please sign in to access the Final Assessment.")
+        return
+
+    # Check for final assessment completion popup
+    if st.session_state.get("show_final_assessment_popup", False):
+        _render_final_completion_popup(uid)
+        return
+
+    if services.core.has_completed_final_assessment(uid):
+        _render_final_assessment_results(uid)
+    else:
+        _render_final_assessment_flow(uid)
+
+
+def _render_final_assessment_flow(uid: int) -> None:
+    """Runs the multi-step Final Assessment: welcome → questions → submit."""
+    render_html(_get_assessment_neon_css())
+
+    target_info = services.core.get_target_role(uid) or {}
+    target_role = target_info.get("target_role", "")
+    if not target_role:
+        render_html("""
+        <div style="background: #161A29; border: 1.5px solid rgba(245, 158, 11, 0.4); border-radius: 14px; padding: 1.5rem 1.75rem; margin: 2rem auto; max-width: 680px; text-align: center;">
+            <div style="font-size: 1.5rem; font-weight: 800; color: #F59E0B; margin-bottom: 0.5rem;">⚠️ Target Role Required</div>
+            <div style="font-size: 0.95rem; color: #CBD5E1;">Please select your target role before taking the Final Assessment. The assessment is generated specifically for your chosen career path.</div>
+        </div>
+        """)
+        col1, col2, col3 = st.columns([1, 2, 1])
+        with col2:
+            if st.button("Set Target Role ➔", key="btn_fa_set_target_role", type="primary", use_container_width=True):
+                st.session_state["current_page"] = "Target Role Selection"
+                st.rerun()
+        return
+
+    required_skills = services.core.get_role_required_skills(target_role, target_info.get("target_department", "IT"))
+    saved_goals_str = target_info.get("improvement_goals", "") or ""
+    improvement_goals = [g.strip() for g in saved_goals_str.split(",") if g.strip()]
+
+    # Try to restore saved progress
+    is_started = st.session_state.get("final_assessment_started", False)
+    if not is_started:
+        saved_answers, saved_idx, saved_questions = services.core.get_final_assessment_progress(uid)
+        if saved_answers and saved_questions:
+            is_started = True
+            st.session_state["final_assessment_started"] = True
+            st.session_state["final_assessment_answers"] = saved_answers
+            st.session_state["final_assessment_idx"] = saved_idx
+            st.session_state["final_assessment_questions"] = saved_questions
+
+    if not is_started:
+        _render_final_welcome_screen(uid, target_role, required_skills, improvement_goals)
+    else:
+        _render_final_question_runner(uid, target_role, required_skills, improvement_goals)
+
+
+def _render_final_welcome_screen(uid: int, target_role: str, required_skills: list, improvement_goals: list) -> None:
+    """Shows the welcome card for the Final Assessment."""
+    user = services.core.get_user_by_id(uid) or {}
+    user_name = user.get("name", "").strip() or "Employee"
+    curr_level = services.core.get_user_current_level(uid) or "Intermediate"
+
+    skill_badges = "".join([
+        f"<span style='background: rgba(0,210,255,0.12); color: #00D2FF; border: 1px solid rgba(0,210,255,0.3); border-radius: 6px; padding: 0.2rem 0.6rem; font-size: 0.8rem; font-weight: 700; margin: 0.15rem;'>⚡ {s}</span>"
+        for s in required_skills[:8]
+    ])
+    goal_badges = "".join([
+        f"<span style='background: rgba(168,85,247,0.12); color: #C084FC; border: 1px solid rgba(168,85,247,0.3); border-radius: 6px; padding: 0.2rem 0.6rem; font-size: 0.8rem; font-weight: 700; margin: 0.15rem;'>🎯 {g}</span>"
+        for g in improvement_goals[:5]
+    ])
+
+    render_html(f"""
+    <div class="ts-neon-assessment-wrapper">
+        <div class="ts-neon-welcome-card">
+            <div class="ts-neon-welcome-inner">
+                <div style="font-size: 0.78rem; font-weight: 800; color: #A855F7; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.4rem;">FINAL ROLE COMPETENCY EVALUATION</div>
+                <h1 class="ts-neon-welcome-title">Final Assessment</h1>
+                <h3 class="ts-neon-welcome-greeting">Welcome, {user_name}!</h3>
+                <p class="ts-neon-welcome-instruction">
+                    This assessment is tailored to your target role: <strong style="color:#00D2FF;">{target_role}</strong><br>
+                    Complete 15 questions to evaluate your role-specific competencies.<br>
+                    Your Initial Baseline: <strong style="color:#10B981;">{curr_level}</strong>
+                </p>
+            </div>
+        </div>
+    </div>
+    """)
+
+    render_html(f"""
+    <div style="background: #161A29; border: 1px solid rgba(0,210,255,0.2); border-radius: 12px; padding: 1.15rem 1.35rem; margin-bottom: 1rem; max-width: 780px; margin-left: auto; margin-right: auto;">
+        <div style="font-size: 0.85rem; font-weight: 700; color: #00D2FF; text-transform: uppercase; margin-bottom: 0.5rem;">Skills Covered in This Assessment</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.3rem;">{skill_badges}</div>
+    </div>
+    """)
+
+    if goal_badges:
+        render_html(f"""
+        <div style="background: #161A29; border: 1px solid rgba(168,85,247,0.2); border-radius: 12px; padding: 1.15rem 1.35rem; margin-bottom: 1.25rem; max-width: 780px; margin-left: auto; margin-right: auto;">
+            <div style="font-size: 0.85rem; font-weight: 700; color: #A855F7; text-transform: uppercase; margin-bottom: 0.5rem;">Your Improvement Goals</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.3rem;">{goal_badges}</div>
+        </div>
+        """)
+
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        if st.button("Start Final Assessment ➔", key="btn_start_final_assessment", type="primary", use_container_width=True):
+            # Generate questions from role skills and goals
+            questions = services.core.get_role_required_skills(
+                target_role,
+                services.core.get_target_role(uid).get("target_department", "IT") if services.core.get_target_role(uid) else "IT"
+            )
+            # Build question bank
+            q_bank = services.core._get_final_assessment_questions_for_role(
+                target_role, required_skills, improvement_goals, num_questions=15
+            )
+            st.session_state["final_assessment_started"] = True
+            st.session_state["final_assessment_idx"] = 0
+            st.session_state["final_assessment_answers"] = {}
+            st.session_state["final_assessment_questions"] = q_bank
+            # Persist to DB so page refreshes don't lose context
+            services.core.save_final_assessment_progress(uid, {}, 0, __import__("json").dumps(q_bank))
+            st.rerun()
+
+
+def _render_final_question_runner(uid: int, target_role: str, required_skills: list, improvement_goals: list) -> None:
+    """Renders the Final Assessment question runner with Previous/Next/Submit navigation."""
+    import json as _json
+    questions = st.session_state.get("final_assessment_questions", [])
+    if not questions:
+        saved_answers, saved_idx, saved_questions = services.core.get_final_assessment_progress(uid)
+        questions = saved_questions
+        if not questions:
+            st.error("Assessment questions could not be loaded. Please restart the Final Assessment.")
+            if st.button("Restart Final Assessment", key="btn_fa_restart"):
+                st.session_state.pop("final_assessment_started", None)
+                st.rerun()
+            return
+        st.session_state["final_assessment_questions"] = questions
+
+    num_q = len(questions)
+    curr_idx = st.session_state.get("final_assessment_idx", 0)
+    curr_idx = max(0, min(curr_idx, num_q - 1))
+    st.session_state["final_assessment_idx"] = curr_idx
+
+    q = questions[curr_idx]
+    q_id = q["id"]
+    answers: dict[int, str] = st.session_state.setdefault("final_assessment_answers", {})
+    pct = int(((curr_idx + 1) / num_q) * 100)
+
+    render_html(f"""
+    <div class="ts-neon-assessment-wrapper">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.6rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <span class="ts-neon-badge-pill">QUESTION {curr_idx + 1} OF {num_q}</span>
+                <span class="ts-neon-cat-pill">{q.get('skill', q.get('category', 'Role Skill'))}</span>
+                <span class="ts-neon-final-pill">FINAL ASSESSMENT</span>
+            </div>
+            <div style="font-size: 0.88rem; color: #C084FC; font-weight: 700; letter-spacing: 0.04em;">
+                {len(answers)} of {num_q} Completed
+            </div>
+        </div>
+        <div class="ts-neon-progress-bar">
+            <div class="ts-neon-progress-bar-fill" style="width: {pct}%;"></div>
+        </div>
+        <div class="ts-neon-question-card">
+            <div class="ts-neon-question-inner">
+                <h3 class="ts-neon-question-text">{q['question_text']}</h3>
+            </div>
+        </div>
+    </div>
+    """)
+
+    options = q.get("options", [])
+    if not options:
+        try:
+            options = _json.loads(q.get("options_json", "[]"))
+        except Exception:
+            options = []
+
+    letters = ["A", "B", "C", "D"]
+    curr_selected = answers.get(q_id)
+    radio_index = options.index(curr_selected) if curr_selected in options else None
+
+    def _fmt(opt: str) -> str:
+        idx = options.index(opt) if opt in options else 0
+        prefix = letters[idx] if idx < len(letters) else "•"
+        return f"{prefix}.   {opt}"
+
+    def _on_final_radio() -> None:
+        val = st.session_state.get(f"final_q_radio_{q_id}")
+        if val:
+            answers[q_id] = val
+            st.session_state["final_assessment_answers"] = answers
+            services.core.save_final_assessment_progress(
+                uid, answers, curr_idx, _json.dumps(questions)
+            )
+
+    st.radio(
+        f"final_assessment_radio_{q_id}",
+        options=options,
+        index=radio_index,
+        key=f"final_q_radio_{q_id}",
+        label_visibility="collapsed",
+        format_func=_fmt,
+        on_change=_on_final_radio,
+    )
+
+    if curr_selected:
+        answers[q_id] = curr_selected
+        st.session_state["final_assessment_answers"] = answers
+        services.core.save_final_assessment_progress(uid, answers, curr_idx, _json.dumps(questions))
+
+    render_html("""<div style="height: 0.4rem;"></div>""")
+
+    col_prev, col_status, col_next = st.columns([1.2, 2.6, 1.2])
+    with col_prev:
+        if st.button("◀ Previous", key="btn_fa_prev", disabled=(curr_idx == 0), use_container_width=True):
+            st.session_state["final_assessment_idx"] = curr_idx - 1
+            services.core.save_final_assessment_progress(uid, answers, curr_idx - 1, _json.dumps(questions))
+            st.rerun()
+
+    with col_status:
+        answered_state = "<span style='color: #10B981; font-weight: 700;'>✓ Answered</span>" if q_id in answers else "<span style='color: #F59E0B;'>Pending</span>"
+        render_html(f"""
+        <div style="text-align: center; padding-top: 0.45rem; font-size: 0.86rem; color: #94A3B8;">
+            Question <b style="color: #A855F7;">{curr_idx + 1}</b> of <b style="color: #A855F7;">{num_q}</b> · {answered_state}
+        </div>
+        """)
+
+    with col_next:
+        if curr_idx < num_q - 1:
+            if st.button("Next ▶", key="btn_fa_next", type="primary", use_container_width=True):
+                st.session_state["final_assessment_idx"] = curr_idx + 1
+                services.core.save_final_assessment_progress(uid, answers, curr_idx + 1, _json.dumps(questions))
+                st.rerun()
+        else:
+            if st.button("Submit Final Assessment ➔", key="btn_fa_submit", type="primary", use_container_width=True):
+                if len(answers) < num_q:
+                    st.error(f"Please answer all {num_q} questions before submitting. Answered: {len(answers)} of {num_q}.")
+                else:
+                    try:
+                        with st.spinner("Grading answers, analysing role-specific competency gaps, generating personalised goals..."):
+                            result = services.core.submit_final_assessment(
+                                uid, answers, questions, target_role, required_skills, improvement_goals
+                            )
+                            st.session_state["last_final_assessment_result"] = result
+                            st.session_state["show_final_assessment_popup"] = True
+                            st.session_state["final_assessment_started"] = False
+                            st.session_state.pop("final_assessment_answers", None)
+                            st.session_state.pop("final_assessment_idx", None)
+                            st.session_state.pop("final_assessment_questions", None)
+                            st.rerun()
+                    except Exception as e:
+                        st.error(f"Failed to submit Final Assessment: {e}")
+
+    # Question Review Navigator (15 Buttons with dynamic colors: Pink for Active, Green for Answered, Dark for Unanswered)
+    render_html("""
+    <div style="margin-top: 1.85rem; margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <div style="font-size: 0.76rem; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.1em;">
+            FINAL QUESTION REVIEW NAVIGATOR
+        </div>
+        <div style="display: flex; gap: 0.85rem; align-items: center; font-size: 0.76rem; font-weight: 600;">
+            <span style="display: inline-flex; align-items: center; gap: 0.35rem; color: #94A3B8;">
+                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #111827; border: 1px solid rgba(255,255,255,0.2);"></span> Not Attempted
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.35rem; color: #34D399;">
+                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #059669; box-shadow: 0 0 6px #10B981;"></span> Answered
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.35rem; color: #F472B6;">
+                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #EC4899; box-shadow: 0 0 6px #EC4899;"></span> Current
+            </span>
+        </div>
+    </div>
+    """)
+
+    # Inject dynamic CSS rules for the Final Assessment navigator buttons based on question state
+    fa_nav_css = ["<style>"]
+    for i in range(num_q):
+        nq_ref = questions[i]
+        ref_id = nq_ref["id"]
+        is_ans = bool(answers.get(ref_id) or answers.get(str(ref_id)))
+        is_active = (i == curr_idx)
+        col_idx = i + 1
+
+        if is_active:
+            fa_nav_css.append(f"""
+            div.st-key-btn_fa_nav_{i} button,
+            div[class*="st-key-btn_fa_nav_{i}"] button,
+            div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child({num_q})) > div[data-testid="column"]:nth-child({col_idx}) button {{
+                background: #EC4899 !important;
+                background-color: #EC4899 !important;
+                border: 2px solid #F472B6 !important;
+                box-shadow: 0 0 16px rgba(236, 72, 153, 0.8), inset 0 0 8px rgba(255, 255, 255, 0.25) !important;
+                border-radius: 10px !important;
+                height: 44px !important;
+                min-height: 44px !important;
+                width: 100% !important;
+                padding: 0 !important;
+                transform: scale(1.06) !important;
+                transition: all 0.2s ease !important;
+            }}
+            div.st-key-btn_fa_nav_{i} button p,
+            div.st-key-btn_fa_nav_{i} button span,
+            div[class*="st-key-btn_fa_nav_{i}"] button p,
+            div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child({num_q})) > div[data-testid="column"]:nth-child({col_idx}) button p {{
+                color: #FFFFFF !important;
+                font-weight: 800 !important;
+                font-size: 0.95rem !important;
+            }}
+            """)
+        elif is_ans:
+            fa_nav_css.append(f"""
+            div.st-key-btn_fa_nav_{i} button,
+            div[class*="st-key-btn_fa_nav_{i}"] button,
+            div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child({num_q})) > div[data-testid="column"]:nth-child({col_idx}) button {{
+                background: #059669 !important;
+                background-color: #059669 !important;
+                border: 1.5px solid #10B981 !important;
+                box-shadow: 0 0 10px rgba(16, 185, 129, 0.5) !important;
+                border-radius: 10px !important;
+                height: 44px !important;
+                min-height: 44px !important;
+                width: 100% !important;
+                padding: 0 !important;
+                transition: all 0.2s ease !important;
+            }}
+            div.st-key-btn_fa_nav_{i} button p,
+            div.st-key-btn_fa_nav_{i} button span,
+            div[class*="st-key-btn_fa_nav_{i}"] button p,
+            div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child({num_q})) > div[data-testid="column"]:nth-child({col_idx}) button p {{
+                color: #FFFFFF !important;
+                font-weight: 700 !important;
+                font-size: 0.95rem !important;
+            }}
+            div.st-key-btn_fa_nav_{i} button:hover,
+            div[class*="st-key-btn_fa_nav_{i}"] button:hover {{
+                border-color: #34D399 !important;
+                box-shadow: 0 0 16px rgba(16, 185, 129, 0.8) !important;
+                transform: translateY(-1px) !important;
+            }}
+            """)
+        else:
+            fa_nav_css.append(f"""
+            div.st-key-btn_fa_nav_{i} button,
+            div[class*="st-key-btn_fa_nav_{i}"] button,
+            div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child({num_q})) > div[data-testid="column"]:nth-child({col_idx}) button {{
+                background: #111827 !important;
+                background-color: #111827 !important;
+                border: 1px solid rgba(255, 255, 255, 0.12) !important;
+                border-radius: 10px !important;
+                height: 44px !important;
+                min-height: 44px !important;
+                width: 100% !important;
+                padding: 0 !important;
+                transition: all 0.2s ease !important;
+            }}
+            div.st-key-btn_fa_nav_{i} button p,
+            div.st-key-btn_fa_nav_{i} button span,
+            div[class*="st-key-btn_fa_nav_{i}"] button p,
+            div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child({num_q})) > div[data-testid="column"]:nth-child({col_idx}) button p {{
+                color: #94A3B8 !important;
+                font-weight: 600 !important;
+                font-size: 0.95rem !important;
+            }}
+            div.st-key-btn_fa_nav_{i} button:hover,
+            div[class*="st-key-btn_fa_nav_{i}"] button:hover {{
+                background: #1F2937 !important;
+                border-color: #00D2FF !important;
+                box-shadow: 0 0 10px rgba(0, 210, 255, 0.4) !important;
+                transform: translateY(-1px) !important;
+            }}
+            div.st-key-btn_fa_nav_{i} button:hover p,
+            div[class*="st-key-btn_fa_nav_{i}"] button:hover p {{
+                color: #FFFFFF !important;
+            }}
+            """)
+    fa_nav_css.append("</style>")
+    render_html("\n".join(fa_nav_css))
+
+    nav_cols = st.columns(num_q)
+    for i, nq in enumerate(questions):
+        lbl = f"{i+1}"
+        with nav_cols[i]:
+            if st.button(lbl, key=f"btn_fa_nav_{i}", use_container_width=True):
+                st.session_state["final_assessment_idx"] = i
+                services.core.save_final_assessment_progress(uid, answers, i, _json.dumps(questions))
+                st.rerun()
+
+    # All-answered shortcut banner
+    if len(answers) == num_q and curr_idx < num_q - 1:
+        render_html("""
+        <div style="margin-top: 1rem; padding: 0.85rem 1.25rem; background: rgba(168,85,247,0.1); border: 1.5px solid rgba(168,85,247,0.4); border-radius: 12px; display: flex; justify-content: space-between; align-items: center;">
+            <div style="color: #C084FC; font-weight: 700; font-size: 0.92rem;">✓ All questions answered! You can review any question or submit now.</div>
+        </div>
+        """)
+        if st.button("Submit Final Assessment Now ➔", key="btn_fa_shortcut_submit", type="primary", use_container_width=True):
+            try:
+                with st.spinner("Analysing role-specific competency gaps..."):
+                    result = services.core.submit_final_assessment(
+                        uid, answers, questions, target_role, required_skills, improvement_goals
+                    )
+                    st.session_state["last_final_assessment_result"] = result
+                    st.session_state["show_final_assessment_popup"] = True
+                    st.session_state["final_assessment_started"] = False
+                    st.session_state.pop("final_assessment_answers", None)
+                    st.session_state.pop("final_assessment_idx", None)
+                    st.session_state.pop("final_assessment_questions", None)
+                    st.rerun()
+            except Exception as e:
+                st.error(f"Failed to submit: {e}")
+
+
+def _render_final_completion_popup(uid: int) -> None:
+    """Congratulatory popup after Final Assessment submission."""
+    render_html(_get_assessment_neon_css())
+
+    result = st.session_state.get("last_final_assessment_result", {})
+    user = services.core.get_user_by_id(uid) or {}
+    user_name = user.get("name", "Employee").strip()
+
+    pct = result.get("percentage", 0.0)
+    level = result.get("performance_level", "Intermediate")
+    target_role = result.get("target_role", "your target role")
+    gaps_found = result.get("gaps_identified", 0)
+    goals_gen = result.get("goals_generated", 0)
+
+    if not st.session_state.get("_fa_balloons_done"):
+        st.balloons()
+        st.session_state["_fa_balloons_done"] = True
+
+    lvl_color = "#10B981" if level == "Expert" else ("#00D2FF" if level == "Intermediate" else "#F59E0B")
+    lvl_icon = "🏆" if level == "Expert" else ("⚡" if level == "Intermediate" else "🌱")
+    pct_str = f"{int(pct)}%" if pct == int(pct) else f"{pct:.1f}%"
+
+    render_html(f"""
+    <div class="ts-neon-assessment-wrapper" style="margin-top: 1.5rem;">
+        <div class="ts-neon-popup-card">
+            <div class="ts-neon-popup-inner">
+                <div class="ts-neon-popup-icon-wrapper"><span>🎉</span></div>
+                <h1 class="ts-neon-popup-heading">Final Assessment Complete!</h1>
+                <h3 class="ts-neon-popup-welcome">Well done, {user_name}!</h3>
+                <p class="ts-neon-popup-supporting">
+                    Your role-specific competency evaluation for <strong style="color:#00D2FF;">{target_role}</strong> is complete.
+                </p>
+                <div style="display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1.25rem;">
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.75rem; font-weight: 700; color: #94A3B8; text-transform: uppercase;">Score</div>
+                        <div style="font-size: 2.2rem; font-weight: 900; color: #FFFFFF;">{pct_str}</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.75rem; font-weight: 700; color: #94A3B8; text-transform: uppercase;">Level</div>
+                        <div style="font-size: 1.3rem; font-weight: 800; color: {lvl_color};">{lvl_icon} {level}</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.75rem; font-weight: 700; color: #94A3B8; text-transform: uppercase;">Gaps Found</div>
+                        <div style="font-size: 2.2rem; font-weight: 900; color: #F59E0B;">{gaps_found}</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.75rem; font-weight: 700; color: #94A3B8; text-transform: uppercase;">Goals Generated</div>
+                        <div style="font-size: 2.2rem; font-weight: 900; color: #10B981;">{goals_gen}</div>
+                    </div>
+                </div>
+                <p class="ts-neon-popup-supporting" style="font-size: 0.9rem;">
+                    Your personalised career gap analysis, development goals, and learning recommendations have been updated.
+                </p>
+            </div>
+        </div>
+    </div>
+    """)
+
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        if st.button("📊 View Career Gap Analysis ➔", key="btn_fa_goto_career", type="primary", use_container_width=True):
+            st.session_state["show_final_assessment_popup"] = False
+            st.session_state["_fa_balloons_done"] = False
+            st.session_state["current_page"] = "Career Development"
+            st.rerun()
+    with col2:
+        if st.button("🎯 View Goals & Learning ➔", key="btn_fa_goto_goals", type="secondary", use_container_width=True):
+            st.session_state["show_final_assessment_popup"] = False
+            st.session_state["_fa_balloons_done"] = False
+            st.session_state["current_page"] = "Skills & Goals"
+            st.rerun()
+    with col3:
+        if st.button("🏠 Return to Dashboard ➔", key="btn_fa_goto_dash", type="secondary", use_container_width=True):
+            st.session_state["show_final_assessment_popup"] = False
+            st.session_state["_fa_balloons_done"] = False
+            st.session_state["current_page"] = "Dashboard"
+            st.rerun()
+
+
+def _render_final_assessment_results(uid: int) -> None:
+    """Shows Final Assessment results with skill-by-skill breakdown and gap analysis."""
+    render_html(_get_assessment_neon_css())
+
+    att = services.core.get_user_final_assessment(uid) or {}
+    target_info = services.core.get_target_role(uid) or {}
+    target_role = att.get("target_skill") or target_info.get("target_role") or "Target Role"
+
+    total_score = att.get("total_score", 0)
+    max_score = att.get("max_score", 15)
+    pct = float(att.get("percentage", 0.0))
+    level = att.get("performance_level", "Beginner")
+    pct_str = f"{int(pct)}%" if pct == int(pct) else f"{pct:.1f}%"
+
+    if level not in ("Beginner", "Intermediate", "Expert"):
+        level = "Expert" if pct >= 85 else ("Intermediate" if pct >= 60 else "Beginner")
+
+    lvl_theme = {
+        "Beginner": {"color": "#F59E0B", "bg": "rgba(245,158,11,0.12)", "border": "#F59E0B", "glow": "rgba(245,158,11,0.45)", "icon": "🌱"},
+        "Intermediate": {"color": "#00D2FF", "bg": "rgba(0,210,255,0.12)", "border": "#00D2FF", "glow": "rgba(0,210,255,0.45)", "icon": "⚡"},
+        "Expert": {"color": "#10B981", "bg": "rgba(16,185,129,0.12)", "border": "#10B981", "glow": "rgba(16,185,129,0.45)", "icon": "🏆"},
+    }
+    cfg = lvl_theme[level]
+
+    render_html("""
+    <div style="margin-bottom: 1.5rem;">
+        <div style="font-size: 0.8rem; font-weight: 700; color: #A855F7; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.2rem;">ROLE COMPETENCY EVALUATION</div>
+        <h2 style="font-size: 1.85rem; font-weight: 800; color: #FFFFFF; margin: 0 0 0.25rem 0;">Final Assessment Results</h2>
+    </div>
+    """)
+
+    render_html(f"""
+    <div class="ts-neon-assessment-wrapper" style="max-width: 780px; margin: 0 auto 1.5rem auto;">
+        <div class="ts-neon-result-card" style="border: 2px solid {cfg['border']}; box-shadow: 0 0 32px {cfg['glow']}, 0 10px 30px rgba(0,0,0,0.6); border-radius: 18px;">
+            <div style="background: radial-gradient(circle at 85% 15%, {cfg['bg']}, transparent 55%), #090D18; border-radius: 16px; padding: 2.5rem 2rem; text-align: center;">
+                <div style="font-size: 0.8rem; font-weight: 800; color: #A855F7; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.4rem;">
+                    TARGET ROLE: {target_role.upper()}
+                </div>
+                <div style="font-size: 3.5rem; font-weight: 900; color: #FFFFFF; line-height: 1.1; margin-bottom: 0.5rem;">
+                    {total_score} <span style="font-size: 1.8rem; color: #64748B; font-weight: 700;">/ {max_score}</span>
+                </div>
+                <div style="display: inline-block; background: rgba(168,85,247,0.12); border: 1.5px solid rgba(168,85,247,0.5); border-radius: 20px; padding: 0.4rem 1.35rem; font-size: 1.15rem; font-weight: 800; color: #C084FC; margin-bottom: 1.75rem; box-shadow: 0 0 16px rgba(168,85,247,0.3);">
+                    {pct_str}
+                </div>
+                <div style="margin-bottom: 1.5rem;">
+                    <div style="font-size: 0.8rem; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.65rem;">COMPETENCY LEVEL</div>
+                    <div style="display: inline-flex; align-items: center; gap: 0.6rem; background: {cfg['bg']}; border: 2px solid {cfg['border']}; border-radius: 9999px; padding: 0.65rem 2rem; font-size: 1.35rem; font-weight: 800; color: {cfg['color']}; box-shadow: 0 0 25px {cfg['glow']};">
+                        <span>{cfg['icon']}</span><span>{level}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    """)
+
+    # Skill-by-skill breakdown
+    skill_scores = att.get("category_scores", {})
+    gaps = services.core.get_user_skill_gaps(uid)
+    gap_map = {g["skill_name"]: g for g in gaps}
+
+    if skill_scores:
+        render_html("""
+        <div style="font-size: 1.1rem; font-weight: 700; color: #FFFFFF; margin-bottom: 0.85rem;">Skill-by-Skill Competency Breakdown</div>
+        """)
+        for skill, score in skill_scores.items():
+            gap_item = gap_map.get(skill, {})
+            gap_val = gap_item.get("gap_score", max(0, 80 - score))
+            bar_color = "#10B981" if score >= 80 else ("#F59E0B" if score >= 60 else "#FF2A75")
+            render_html(f"""
+            <div style="background: #161A29; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 0.9rem 1.1rem; margin-bottom: 0.65rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
+                    <span style="font-size: 0.95rem; font-weight: 700; color: #FFFFFF;">{skill}</span>
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <span style="font-size: 0.85rem; font-weight: 700; color: {bar_color};">{score}%</span>
+                        {"<span style='font-size: 0.78rem; color: #FF2A75; font-weight: 700;'>Gap: -" + str(gap_val) + "%</span>" if gap_val > 0 else "<span style='font-size: 0.78rem; color: #10B981; font-weight: 700;'>✓ Benchmark Met</span>"}
+                    </div>
+                </div>
+                <div style="width: 100%; height: 7px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+                    <div style="width: {min(100, int(score))}%; height: 100%; background: {bar_color};"></div>
+                </div>
+            </div>
+            """)
+
+    # Action buttons
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        if st.button("📊 Career Gap Analysis ➔", key="btn_far_career", type="primary", use_container_width=True):
+            st.session_state["current_page"] = "Career Development"
+            st.rerun()
+    with col2:
+        if st.button("🎯 Goals & Learning ➔", key="btn_far_goals", type="secondary", use_container_width=True):
+            st.session_state["current_page"] = "Skills & Goals"
+            st.rerun()
+    with col3:
+        if st.button("🔄 Retake Final Assessment", key="btn_fa_retake", type="secondary", use_container_width=True):
+            # Allow retake: clear completion and progress
+            services.core.clear_final_assessment_progress(uid)
+            st.session_state.pop("final_assessment_started", None)
+            st.session_state.pop("final_assessment_answers", None)
+            st.session_state.pop("final_assessment_idx", None)
+            st.session_state.pop("final_assessment_questions", None)
+            st.rerun()
+
+    # History
+    history = services.core.get_user_assessment_history(uid)
+    final_history = [h for h in history if h.get("assessment_type") == "final"]
+    if len(final_history) > 1:
+        with st.expander("Past Final Assessment History", expanded=False):
+            for h in reversed(final_history):
+                h_role = h.get("target_skill", "Role")
+                h_pct = h.get("percentage", 0.0)
+                h_lvl = h.get("performance_level", "")
+                h_date = h.get("completed_at", "")[:10]
+                render_html(f"""
+                <div style="padding: 0.6rem 0.8rem; margin-bottom: 0.4rem; background: #161A29; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #CBD5E1;">
+                    <div><b>Final Assessment</b> · {h_role} · {h_pct}%</div>
+                    <div><span style="color: #A855F7; font-weight: 700;">{h_lvl}</span> · <span style="color: #64748B;">{h_date}</span></div>
                 </div>
                 """)

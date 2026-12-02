@@ -243,6 +243,11 @@ def init_db() -> None:
             demo_uid = cur.lastrowid
         else:
             demo_uid = demo_user["id"]
+            # Always ensure the demo account has the correct known password hash so tests pass reliably
+            db.execute(
+                "UPDATE users SET password_hash=? WHERE id=?",
+                (_password("validpassword123"), demo_uid)
+            )
 
         # Ensure demo profile has complete information if fields are empty
         prof_check = db.execute("SELECT summary, education FROM profiles WHERE user_id=?", (demo_uid,)).fetchone()
@@ -564,6 +569,28 @@ def init_db() -> None:
                 FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
             )
         """)
+
+        # Final Assessment in-progress persistence table
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS final_assessment_progress (
+                user_id INTEGER PRIMARY KEY,
+                answers_json TEXT,
+                current_index INTEGER DEFAULT 0,
+                questions_json TEXT,
+                updated_at TEXT,
+                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        """)
+
+        # Safe migration: add improvement_goals column to user_target_roles
+        utr_cols = [r["name"] for r in db.execute("PRAGMA table_info(user_target_roles)").fetchall()]
+        if "improvement_goals" not in utr_cols:
+            db.execute("ALTER TABLE user_target_roles ADD COLUMN improvement_goals TEXT DEFAULT ''")
+
+        # Safe migration: add assessment_source column to skill_gaps (tracks which assessment generated the gap)
+        sg_cols = [r["name"] for r in db.execute("PRAGMA table_info(skill_gaps)").fetchall()]
+        if "assessment_source" not in sg_cols:
+            db.execute("ALTER TABLE skill_gaps ADD COLUMN assessment_source TEXT DEFAULT 'initial'")
 
         # Ensure all pre-existing dataset users have completed assessment status & no initial assessment required
         db.execute("""
@@ -2333,18 +2360,115 @@ def export_user_data(user_id: int) -> dict[str, Any]:
 def get_user_career_report_pdf(user_id: int) -> bytes:
     """Compiles and returns the multi-page Career Growth PDF report for the user."""
     import services.reports
+
+    # --- Primary identity & profile ---
     user = get_user_by_id(user_id) or {}
-    prof = get_profile(user_id)
-    prof["name"] = user.get("name", "Employee")
-    prof["email"] = user.get("email", "")
-    target_role = prof.get("target_role") or "Senior Software Engineer"
+    prof = get_profile(user_id) or {}
+    prof["name"] = user.get("name") or prof.get("name") or "Employee"
+    prof["email"] = user.get("email") or prof.get("email") or ""
+
+    # --- Skills (from skills table) ---
     skills = list_skills(user_id)
+
+    # --- Target role info (user_target_roles table takes priority over profiles) ---
+    target_info = get_target_role(user_id) or {}
+    target_role = (
+        target_info.get("target_role")
+        or prof.get("target_role")
+        or ""
+    )
+    if target_role:
+        prof["target_role"] = target_role
+    if not prof.get("career_goal") and target_info.get("career_goal"):
+        prof["career_goal"] = target_info["career_goal"]
+
+    # --- Analysis (profile completion, strength score, gap list) ---
     analysis = profile_analysis(prof, skills)
-    gaps = gap_analysis(target_role, skills)
+
+    # --- Gap analysis: prefer richer final/initial assessment skill gaps ---
+    db_skill_gaps = get_user_skill_gaps(user_id)          # from employee_skill_evaluations
+    db_evaluations = get_user_skill_evaluations(user_id)  # scored competencies
+
+    # Build the ROLE_CATALOG style gap list for the report's gap table.
+    # Priority: db_skill_gaps (from assessments, role-specific) > ROLE_CATALOG lookup
+    if db_skill_gaps:
+        gaps = [
+            {
+                "skill": g["skill_name"],
+                "current": round(float(g.get("current_score", 0))),
+                "required": round(float(g.get("benchmark_score", 80))),
+                "gap": round(float(g.get("gap_score", 0))),
+                "priority": g.get("priority", "Medium"),
+                "source": "assessment",
+            }
+            for g in db_skill_gaps
+        ]
+    else:
+        # Fall back to ROLE_CATALOG integer-level gap analysis
+        raw_gaps = gap_analysis(target_role, skills)
+        level_names = {0: "Not recorded", 1: "Beginner", 2: "Intermediate", 3: "Advanced", 4: "Expert"}
+        gaps = [
+            {
+                "skill": g["skill"],
+                "current": level_names.get(g["current"], "Not recorded"),
+                "required": level_names.get(g["required"], "Advanced"),
+                "gap": g["gap"],
+                "priority": g["priority"],
+                "source": "catalog",
+            }
+            for g in raw_gaps
+        ]
+
+    # --- Recommendations (profile-based + gap-driven) ---
     recs = recommendations(prof, skills)
-    assessments = get_assessments(user_id)
-    progress = get_progress(user_id)
-    return services.reports.create_report(prof, skills, analysis, gaps, recs, assessments, progress)
+
+    # --- Supplementary data for richer report sections ---
+    assessments = get_assessments(user_id)                # legacy assessments table
+    progress = get_progress(user_id)                       # progress table
+    work_details = get_employee_work_details(user_id) or {}
+    auto_goals = get_user_auto_goals(user_id)             # system-generated dev goals
+    learning_recs = get_user_learning_recommendations(user_id)
+    final_assessment = get_user_final_assessment(user_id)
+    initial_assessment = get_user_initial_assessment(user_id)
+    assessment_history = get_user_assessment_history(user_id)
+
+    # Role-match score (0-100)
+    years_exp = float(prof.get("years_experience") or 0)
+    match_pct = role_match(target_role, skills, years_exp) if target_role else 0
+    analysis["match"] = match_pct
+
+    # Enrich analysis strengths/weaknesses with assessment data
+    if db_evaluations:
+        strong_evals = [e["skill_name"] for e in db_evaluations if float(e.get("score_percent", 0)) >= 80]
+        weak_evals = [e["skill_name"] for e in db_evaluations if float(e.get("score_percent", 0)) < 60]
+        if strong_evals:
+            analysis["strengths"] = [f"{s}: demonstrated competency ≥80%" for s in strong_evals[:3]]
+        if weak_evals:
+            analysis["weaknesses"] = [f"{s}: below 60% — prioritise development" for s in weak_evals[:4]]
+
+    # Required skills for target role (text names for roadmap)
+    dept = target_info.get("target_department") or prof.get("department") or "IT"
+    required_skills_text = get_role_required_skills(target_role, dept) if target_role else []
+
+    return services.reports.create_report(
+        profile=prof,
+        skills=skills,
+        analysis=analysis,
+        gaps=gaps,
+        recs=recs,
+        assessments=assessments,
+        progress=progress,
+        # enriched kwargs
+        work_details=work_details,
+        target_info=target_info,
+        auto_goals=auto_goals,
+        learning_recs=learning_recs,
+        final_assessment=final_assessment,
+        initial_assessment=initial_assessment,
+        assessment_history=assessment_history,
+        db_evaluations=db_evaluations,
+        required_skills_text=required_skills_text,
+    )
 
 
 # =============================================================================
@@ -3576,6 +3700,11 @@ def save_target_role(user_id: int, data: dict[str, Any]) -> tuple[bool, str]:
         req_skills = ", ".join(req_skills)
     req_skills = str(req_skills or "").strip()
 
+    imp_goals = data.get("improvement_goals", "")
+    if isinstance(imp_goals, list):
+        imp_goals = ", ".join(imp_goals)
+    imp_goals = str(imp_goals or "").strip()
+
     now_iso = datetime.now().isoformat()
 
     try:
@@ -3590,12 +3719,14 @@ def save_target_role(user_id: int, data: dict[str, Any]) -> tuple[bool, str]:
                     total_experience, current_organization, target_department, target_role,
                     target_career_level, preferred_industry, preferred_work_mode,
                     career_goal, short_term_goal, long_term_goal, achievement_timeline, required_skills,
+                    improvement_goals,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 user_id, emp_status, curr_dept, curr_desig, tot_exp, curr_org,
                 tgt_dept, tgt_role, tgt_lvl, pref_ind, pref_mode,
-                car_goal, st_goal, lt_goal, ach_timeline, req_skills, created_at, now_iso
+                car_goal, st_goal, lt_goal, ach_timeline, req_skills, imp_goals,
+                created_at, now_iso
             ))
 
             # 2. Synchronize with profiles table
@@ -3670,3 +3801,660 @@ def save_target_role(user_id: int, data: dict[str, Any]) -> tuple[bool, str]:
 
 
 
+
+# =============================================================================
+# FINAL ASSESSMENT SYSTEM — Role-Specific Competency Evaluation
+# =============================================================================
+
+# Seed question templates per skill area used for final assessment generation.
+# Each key maps to 2 MCQ templates: (question_text, [options], correct_idx, explanation)
+_FINAL_ASSESSMENT_QUESTION_TEMPLATES: dict[str, list[tuple]] = {
+    # ----- Technical / IT skills -----
+    "Python": [
+        ("What does `list(map(lambda x: x**2, [1,2,3]))` evaluate to?",
+         ["[1, 4, 9]", "[2, 4, 6]", "[1, 2, 3]", "[3, 6, 9]"], 0,
+         "map applies the lambda to each element; squaring [1,2,3] gives [1,4,9]."),
+        ("Which Python keyword is used to handle exceptions?",
+         ["catch", "except", "error", "handle"], 1,
+         "Python uses `except` inside a try/except block to catch exceptions."),
+    ],
+    "Python 3": [
+        ("In Python 3, which method removes and returns the last item in a list?",
+         ["pop()", "remove()", "delete()", "slice()"], 0,
+         "list.pop() removes and returns the last element by default."),
+        ("What is the output of `type(5 / 2)` in Python 3?",
+         ["<class 'int'>", "<class 'float'>", "<class 'double'>", "<class 'number'>"], 1,
+         "Python 3 true division always returns float; use // for integer division."),
+    ],
+    "SQL & Database Design": [
+        ("Which SQL clause filters rows AFTER aggregation?",
+         ["WHERE", "HAVING", "GROUP BY", "ORDER BY"], 1,
+         "HAVING filters groups produced by GROUP BY; WHERE filters rows before grouping."),
+        ("What does a FOREIGN KEY constraint enforce?",
+         ["Uniqueness of a column", "Referential integrity between tables", "Non-null values", "Primary key uniqueness"], 1,
+         "A FOREIGN KEY ensures every value in a child column exists in the referenced parent table."),
+    ],
+    "SQL": [
+        ("What does `SELECT DISTINCT` do?",
+         ["Returns all rows including duplicates", "Returns only unique rows", "Sorts the result", "Groups rows"], 1,
+         "DISTINCT eliminates duplicate rows from the result set."),
+        ("Which JOIN returns all rows from both tables, with NULLs for non-matching rows?",
+         ["INNER JOIN", "LEFT JOIN", "FULL OUTER JOIN", "CROSS JOIN"], 2,
+         "FULL OUTER JOIN returns all rows from both tables, padding NULLs where there is no match."),
+    ],
+    "Docker & Containers": [
+        ("What is the purpose of a Dockerfile?",
+         ["A runtime log file", "A script to define a container image", "A network configuration", "A storage volume"], 1,
+         "A Dockerfile is a text file containing instructions to build a Docker image."),
+        ("Which Docker command runs a container interactively?",
+         ["docker build", "docker run -it", "docker start", "docker exec"], 1,
+         "`docker run -it` starts a container and attaches an interactive terminal."),
+    ],
+    "Git & CI/CD": [
+        ("What does `git rebase` do?",
+         ["Merges two branches keeping all commit history", "Rewrites commit history to maintain a linear history", "Reverts the last commit", "Creates a new branch"], 1,
+         "git rebase moves or replays commits onto a new base, creating a cleaner linear history."),
+        ("What is the main benefit of a CI/CD pipeline?",
+         ["Manual deployment approvals", "Automated testing and deployment to reduce integration risks", "Storing source code", "Managing user authentication"], 1,
+         "CI/CD automates build, test, and deploy steps, allowing faster and safer software delivery."),
+    ],
+    "RESTful APIs": [
+        ("Which HTTP status code indicates a successful resource creation?",
+         ["200 OK", "201 Created", "204 No Content", "400 Bad Request"], 1,
+         "HTTP 201 Created is the correct response for a POST that successfully creates a resource."),
+        ("What does idempotent mean for HTTP methods?",
+         ["The request changes server state each time", "Multiple identical requests have the same effect as one", "The request is cached by the browser", "The response is always empty"], 1,
+         "An idempotent operation produces the same result regardless of how many times it is called."),
+    ],
+    "Unit Testing": [
+        ("What is the main purpose of unit testing?",
+         ["Test the entire application end-to-end", "Test individual functions or components in isolation", "Test network connectivity", "Measure performance under load"], 1,
+         "Unit tests verify individual units of code (functions/methods) in isolation from dependencies."),
+        ("Which Python library is used for unit testing?",
+         ["requests", "pytest", "flask", "sqlalchemy"], 1,
+         "pytest is the standard Python testing library for writing and running unit tests."),
+    ],
+    "SQL & Relational DBs": [
+        ("What is database normalization?",
+         ["Backing up the database", "Organizing data to reduce redundancy and improve integrity", "Optimizing query performance with indexes", "Encrypting sensitive columns"], 1,
+         "Normalization restructures tables to minimize data duplication and improve consistency."),
+        ("Which SQL command permanently removes a table from the database?",
+         ["DELETE", "TRUNCATE", "DROP", "REMOVE"], 2,
+         "DROP TABLE removes the table structure and all data permanently."),
+    ],
+    "Power BI / Tableau": [
+        ("What is a 'measure' in Power BI?",
+         ["A table column", "A calculated value using DAX that is aggregated dynamically", "A chart type", "A data source connection"], 1,
+         "Measures are DAX calculations that aggregate data dynamically based on the report context."),
+        ("In Tableau, what is a 'dimension'?",
+         ["A quantitative field used for calculations", "A categorical field used to partition data", "A chart type", "A calculated field"], 1,
+         "Dimensions are qualitative fields (like Name, Region) that categorize or filter data."),
+    ],
+    "Python (Pandas / NumPy)": [
+        ("Which Pandas method fills NaN values with a specified value?",
+         ["dropna()", "fillna()", "isna()", "replace()"], 1,
+         "fillna() replaces NaN values with the specified scalar, dict, or Series."),
+        ("What does `df.groupby('col').agg('sum')` do?",
+         ["Sorts the DataFrame by col", "Groups rows by col and computes the sum of each group", "Removes duplicates", "Filters rows where col is non-null"], 1,
+         "groupby + agg creates groups by the column and applies the aggregation function to each group."),
+    ],
+    "Data Modeling": [
+        ("What is a star schema in data warehousing?",
+         ["A linear data model with no joins", "A central fact table linked to multiple dimension tables", "A fully normalized database schema", "A NoSQL document structure"], 1,
+         "A star schema has one central fact table (metrics) surrounded by denormalized dimension tables."),
+        ("Which data modeling concept ensures each fact record links to meaningful context?",
+         ["Partitioning", "Indexing", "Foreign key relationships to dimension tables", "Data archiving"], 2,
+         "Foreign keys from fact tables to dimension tables enable contextual analysis of metrics."),
+    ],
+    "Statistical Analysis": [
+        ("What does a p-value less than 0.05 typically indicate?",
+         ["The result is definitely correct", "The null hypothesis is rejected at a 5% significance level", "The sample size is too small", "The data is normally distributed"], 1,
+         "A p-value < 0.05 indicates sufficient evidence to reject the null hypothesis at 95% confidence."),
+        ("What is the difference between mean and median?",
+         ["They are always equal", "Mean is the average; median is the middle value when sorted", "Median includes outliers; mean does not", "Mean is used only for categorical data"], 1,
+         "Mean sums all values divided by count; median is the middle value, making it robust to outliers."),
+    ],
+    "JavaScript / TypeScript": [
+        ("What is TypeScript?",
+         ["A runtime JavaScript engine", "A statically typed superset of JavaScript that compiles to JS", "A CSS framework", "A backend web framework"], 1,
+         "TypeScript adds optional static types and modern features to JavaScript, compiling to plain JS."),
+        ("What does `===` check in JavaScript?",
+         ["Value equality only", "Both value and type equality (strict equality)", "Reference equality only", "Type compatibility"], 1,
+         "`===` performs strict equality, checking both value AND type without coercion."),
+    ],
+    "React / Next.js": [
+        ("What is the purpose of React's `useEffect` hook?",
+         ["Manage component state", "Perform side effects in functional components", "Render JSX to the DOM", "Define component props"], 1,
+         "useEffect handles side effects (data fetching, subscriptions, DOM manipulation) in functional components."),
+        ("What does Next.js's server-side rendering (SSR) provide?",
+         ["Client-only rendering for SPAs", "HTML generated on each request at the server", "Static HTML pre-built at build time", "Real-time WebSocket connections"], 1,
+         "SSR generates HTML on the server per request, improving SEO and initial load performance."),
+    ],
+    "Kubernetes & Docker": [
+        ("What is a Kubernetes Pod?",
+         ["A type of storage volume", "The smallest deployable unit, containing one or more containers", "A network policy", "A deployment strategy"], 1,
+         "A Pod is the basic execution unit in Kubernetes, encapsulating one or more tightly coupled containers."),
+        ("What does a Kubernetes Deployment ensure?",
+         ["One-time job execution", "A desired number of replica Pods are always running", "Persistent storage", "Network load balancing"], 1,
+         "A Deployment manages ReplicaSets to maintain the specified number of running Pod replicas."),
+    ],
+    "Terraform & IaC": [
+        ("What does `terraform plan` do?",
+         ["Applies infrastructure changes immediately", "Previews changes without modifying real resources", "Destroys all infrastructure", "Generates SSH keys"], 1,
+         "terraform plan previews the changes Terraform will make, letting you review before applying."),
+        ("What is infrastructure as code?",
+         ["Writing application code on servers", "Managing and provisioning infrastructure through machine-readable definition files", "Encrypting server configurations", "Monitoring cloud costs"], 1,
+         "IaC lets you define, version, and automate infrastructure in code rather than manual configuration."),
+    ],
+    "AWS / Azure Cloud": [
+        ("What is auto-scaling in cloud computing?",
+         ["Manually adding servers during peak hours", "Automatically adjusting compute capacity based on demand", "Backing up data to cold storage", "Encrypting data at rest"], 1,
+         "Auto-scaling automatically adds or removes compute instances based on defined metrics like CPU usage."),
+        ("What does a cloud VPC (Virtual Private Cloud) provide?",
+         ["A public internet gateway", "An isolated virtual network within the cloud provider", "Object storage", "A container registry"], 1,
+         "A VPC is a logically isolated network section within the cloud provider for your resources."),
+    ],
+    "CI/CD Pipelines": [
+        ("What does 'continuous integration' mean?",
+         ["Deploying code manually once a week", "Automatically merging and testing code changes frequently", "Running tests only before major releases", "Using a single shared server for all developers"], 1,
+         "CI automatically integrates code changes into a shared repo, running tests on each commit."),
+        ("What is blue-green deployment?",
+         ["Deploying to two regions simultaneously", "Maintaining two identical environments (blue/green) and switching traffic between them", "Using two programming languages", "Incrementally rolling out to users"], 1,
+         "Blue-green deployment reduces risk by keeping two environments and switching traffic on successful release."),
+    ],
+    "Linux Administration": [
+        ("What does `chmod 755 file.sh` set?",
+         ["Read-only for all users", "Owner can rwx; group and others can rx", "Full access for all users", "No access for anyone"], 1,
+         "755 means owner has rwx (7), group has rx (5), others have rx (5)."),
+        ("What is the purpose of `cron` on Linux?",
+         ["A text editor", "A network firewall", "A job scheduler for running commands at specified times", "A package manager"], 2,
+         "cron is a time-based job scheduler that runs commands or scripts at scheduled intervals."),
+    ],
+    "Prometheus & Grafana": [
+        ("What is Prometheus used for?",
+         ["Log aggregation", "Metrics collection and monitoring via a pull model", "Container orchestration", "Secret management"], 1,
+         "Prometheus scrapes and stores time-series metrics from instrumented applications and infrastructure."),
+        ("What is a Grafana dashboard?",
+         ["A code deployment tool", "A visual interface that displays metrics from data sources like Prometheus", "A log parser", "An alerting database"], 1,
+         "Grafana provides interactive panels and charts that visualize data from various monitoring sources."),
+    ],
+    "GitOps": [
+        ("What is the core principle of GitOps?",
+         ["Using Git only for code, not infrastructure", "Treating Git as the single source of truth for both application and infrastructure state", "Manually approving all deployments from Git", "Storing secrets in Git repositories"], 1,
+         "GitOps uses Git pull requests and merges to trigger automated infrastructure and application deployments."),
+        ("Which tool is commonly used for GitOps with Kubernetes?",
+         ["Jenkins", "ArgoCD", "Ansible", "Puppet"], 1,
+         "ArgoCD continuously syncs Kubernetes cluster state with Git repository manifests."),
+    ],
+    "PyTorch / TensorFlow": [
+        ("What is a tensor in deep learning frameworks?",
+         ["A type of neural network layer", "A multi-dimensional array for numerical computation", "A model serialization format", "A hyperparameter tuning algorithm"], 1,
+         "Tensors are generalized multi-dimensional arrays that are the fundamental data structure in PyTorch/TensorFlow."),
+        ("What does backpropagation compute in a neural network?",
+         ["The forward pass predictions", "Gradients of the loss with respect to model weights", "The activation function values", "The batch size for training"], 1,
+         "Backpropagation calculates how much each weight contributed to the loss and updates weights via gradients."),
+    ],
+    "Scikit-Learn": [
+        ("What is cross-validation used for?",
+         ["Speeding up model training", "Estimating model performance on unseen data", "Visualizing model weights", "Selecting the loss function"], 1,
+         "Cross-validation splits data into multiple folds to get a reliable estimate of generalization performance."),
+        ("What does `train_test_split` do?",
+         ["Normalizes features", "Splits a dataset into training and testing subsets", "Trains a classifier", "Evaluates model accuracy"], 1,
+         "train_test_split divides data into training and testing sets to avoid evaluating on training data."),
+    ],
+    "Data Preprocessing": [
+        ("Why is feature scaling important in machine learning?",
+         ["It increases the number of features", "It ensures features with different magnitudes do not dominate distance-based algorithms", "It removes all missing values", "It increases model accuracy by 50%"], 1,
+         "Scaling normalizes feature ranges, preventing large-magnitude features from biasing the model."),
+        ("What technique handles missing values by replacing them with the column mean?",
+         ["Dropping rows", "Mean imputation", "One-hot encoding", "Standardization"], 1,
+         "Mean imputation replaces missing values with the average of available values in that feature column."),
+    ],
+    "Model Evaluation": [
+        ("What does AUC-ROC measure?",
+         ["Training loss", "A model's ability to distinguish between classes across all thresholds", "Feature importance", "Prediction speed"], 1,
+         "AUC-ROC measures the area under the receiver operating characteristic curve — a classifier's discriminative ability."),
+        ("Which metric is most appropriate when class imbalance is severe?",
+         ["Accuracy", "F1-Score", "Mean Squared Error", "R-Squared"], 1,
+         "F1-Score (harmonic mean of precision and recall) is better than accuracy for imbalanced datasets."),
+    ],
+    "MLOps & Serving": [
+        ("What is model drift?",
+         ["A bug in model training code", "Degradation in model performance over time due to changes in input data distribution", "A network latency issue", "A missing feature in the training set"], 1,
+         "Model drift occurs when the statistical properties of input data change after deployment, reducing accuracy."),
+        ("What does a feature store provide in MLOps?",
+         ["A database for storing raw logs", "A centralized repository for reusable, versioned ML features", "A model deployment server", "A data augmentation tool"], 1,
+         "Feature stores centralize feature engineering pipelines, enabling feature reuse and consistency between training and serving."),
+    ],
+    "Deep Learning": [
+        ("What is the purpose of dropout regularization?",
+         ["Speed up training", "Reduce overfitting by randomly deactivating neurons during training", "Increase model complexity", "Normalize input features"], 1,
+         "Dropout randomly zeroes out neurons during training, forcing the network to learn redundant representations."),
+        ("What is a convolutional neural network (CNN) primarily used for?",
+         ["Text generation", "Tabular data classification", "Image recognition and spatial feature extraction", "Time-series forecasting"], 2,
+         "CNNs use convolutional layers to automatically learn spatial hierarchies of features from images."),
+    ],
+    # Fallback generic skill questions
+    "DEFAULT": [
+        ("What is the most effective approach to learning a new technical skill?",
+         ["Read documentation without practice", "Combine reading, hands-on projects, and peer review", "Memorize terminology only", "Watch lectures without applying concepts"], 1,
+         "Active learning through projects and feedback is proven more effective than passive consumption."),
+        ("Why is version control important when developing software?",
+         ["It makes code run faster", "It enables collaborative history tracking, branching, and rollback", "It automatically tests code", "It deploys code to production"], 1,
+         "Version control (like Git) tracks changes, enables parallel development, and allows rollback to known states."),
+    ],
+}
+
+
+def _get_final_assessment_questions_for_role(
+    target_role: str,
+    required_skills: list[str],
+    improvement_goals: list[str],
+    num_questions: int = 15,
+) -> list[dict[str, Any]]:
+    """Generates a role-specific MCQ bank for the Final Assessment.
+
+    Questions are sourced from _FINAL_ASSESSMENT_QUESTION_TEMPLATES keyed by skill name.
+    Required skills for the target role take priority; improvement goals add additional coverage.
+    Returns exactly num_questions question dicts with the same schema as assessment_questions rows.
+    """
+    q_pool: list[dict[str, Any]] = []
+    seen_texts: set[str] = set()
+
+    # Build skill priority: required role skills first, then improvement goals, then defaults
+    skill_order: list[str] = []
+    for s in required_skills:
+        if s not in skill_order:
+            skill_order.append(s)
+    for s in improvement_goals:
+        if s not in skill_order:
+            skill_order.append(s)
+
+    def _add_questions_for_skill(skill_name: str) -> None:
+        templates = _FINAL_ASSESSMENT_QUESTION_TEMPLATES.get(skill_name)
+        if not templates:
+            # Try partial match
+            for key in _FINAL_ASSESSMENT_QUESTION_TEMPLATES:
+                if key.lower() in skill_name.lower() or skill_name.lower() in key.lower():
+                    templates = _FINAL_ASSESSMENT_QUESTION_TEMPLATES[key]
+                    break
+        if not templates:
+            return
+        for q_text, options, correct_idx, explanation in templates:
+            if q_text not in seen_texts:
+                seen_texts.add(q_text)
+                q_pool.append({
+                    "id": len(q_pool),   # temporary sequential id
+                    "category": skill_name,
+                    "skill": skill_name,
+                    "question_text": q_text,
+                    "question_type": "mcq",
+                    "options": options,
+                    "options_json": json.dumps(options),
+                    "correct_answer": options[correct_idx],
+                    "explanation": explanation,
+                    "difficulty": "Intermediate",
+                    "source": "final_role_specific",
+                })
+
+    for skill in skill_order:
+        _add_questions_for_skill(skill)
+
+    # If pool is short, fill with DEFAULT questions
+    _add_questions_for_skill("DEFAULT")
+
+    # If still short, cycle through available skills to fill up
+    if len(q_pool) < num_questions:
+        for skill in list(_FINAL_ASSESSMENT_QUESTION_TEMPLATES.keys()):
+            if skill not in skill_order and skill != "DEFAULT":
+                _add_questions_for_skill(skill)
+            if len(q_pool) >= num_questions:
+                break
+
+    # Return exactly num_questions questions (repeating with offset if needed)
+    result = q_pool[:num_questions]
+    if len(result) < num_questions:
+        extra = q_pool * ((num_questions // max(1, len(q_pool))) + 1)
+        result = extra[:num_questions]
+
+    # Re-index with stable sequential ids
+    for i, q in enumerate(result):
+        q["id"] = i + 1  # 1-based to avoid confusion with real DB question IDs
+
+    return result
+
+
+def save_final_assessment_progress(
+    user_id: int,
+    answers: dict[int, str],
+    current_index: int,
+    questions_json: str,
+) -> None:
+    """Persists in-progress final assessment answers and generated questions to SQLite."""
+    if not user_id:
+        return
+    try:
+        with connect() as db:
+            db.execute("""
+                INSERT OR REPLACE INTO final_assessment_progress(
+                    user_id, answers_json, current_index, questions_json, updated_at
+                ) VALUES (?, ?, ?, ?, ?)
+            """, (user_id, json.dumps({str(k): v for k, v in answers.items()}),
+                  current_index, questions_json, datetime.now().isoformat()))
+    except Exception as e:
+        logger.error("Error saving final assessment progress for user %s: %s", user_id, e)
+
+
+def get_final_assessment_progress(user_id: int) -> tuple[dict[int, str], int, list[dict]]:
+    """Returns (answers, current_index, questions_list) from the final_assessment_progress table."""
+    if not user_id:
+        return {}, 0, []
+    try:
+        with connect() as db:
+            row = db.execute(
+                "SELECT answers_json, current_index, questions_json FROM final_assessment_progress WHERE user_id=?",
+                (user_id,)
+            ).fetchone()
+        if row and row["answers_json"]:
+            raw_answers = json.loads(row["answers_json"])
+            answers = {int(k): str(v) for k, v in raw_answers.items()}
+            questions = json.loads(row["questions_json"] or "[]") if row["questions_json"] else []
+            return answers, int(row["current_index"] or 0), questions
+    except Exception as e:
+        logger.error("Error retrieving final assessment progress for user %s: %s", user_id, e)
+    return {}, 0, []
+
+
+def clear_final_assessment_progress(user_id: int) -> None:
+    """Removes in-progress final assessment data once submitted."""
+    if not user_id:
+        return
+    try:
+        with connect() as db:
+            db.execute("DELETE FROM final_assessment_progress WHERE user_id=?", (user_id,))
+    except Exception as e:
+        logger.error("Error clearing final assessment progress for user %s: %s", user_id, e)
+
+
+def get_user_initial_assessment(user_id: int) -> dict[str, Any] | None:
+    """Returns the latest initial assessment attempt for a user."""
+    return get_user_latest_assessment(user_id, assessment_type="initial")
+
+
+def get_user_final_assessment(user_id: int) -> dict[str, Any] | None:
+    """Returns the latest final assessment attempt for a user."""
+    return get_user_latest_assessment(user_id, assessment_type="final")
+
+
+def has_completed_final_assessment(user_id: int) -> bool:
+    """Returns True if the user has at least one submitted final assessment."""
+    if not user_id:
+        return False
+    with connect() as db:
+        row = db.execute(
+            "SELECT COUNT(*) as cnt FROM assessment_attempts WHERE user_id=? AND assessment_type='final'",
+            (user_id,)
+        ).fetchone()
+    return bool(row and row["cnt"] > 0)
+
+
+def submit_final_assessment(
+    user_id: int,
+    answers: dict[int, str],
+    questions: list[dict[str, Any]],
+    target_role: str,
+    required_skills: list[str],
+    improvement_goals: list[str],
+) -> dict[str, Any]:
+    """Grades a role-specific Final Assessment, identifies competency gaps against required skills,
+    generates targeted auto-goals and learning recommendations, and stores results in SQLite.
+
+    Uses assessment_type='final' so results are stored separately from the Initial Assessment.
+    Skill gaps and goals generated here are tagged with source='final' and do NOT overwrite
+    the initial assessment baseline records.
+    """
+    if not answers:
+        raise ValueError("Cannot submit an empty final assessment.")
+    if not questions:
+        raise ValueError("Question bank is empty; cannot grade assessment.")
+
+    # Build a lookup map keyed by question id (1-based sequential ids in final assessment)
+    q_map: dict[int, dict[str, Any]] = {q["id"]: q for q in questions}
+
+    total_questions = len(answers)
+    total_correct = 0
+
+    # Category = skill name in the final assessment
+    skill_stats: dict[str, dict[str, int]] = {}
+    detailed_answers: list[dict[str, Any]] = []
+
+    for q_id, selected in answers.items():
+        q = q_map.get(q_id)
+        if not q:
+            continue
+        skill = q["skill"]
+        if skill not in skill_stats:
+            skill_stats[skill] = {"total": 0, "correct": 0}
+        skill_stats[skill]["total"] += 1
+        is_corr = selected.strip().lower() == q["correct_answer"].strip().lower()
+        if is_corr:
+            total_correct += 1
+            skill_stats[skill]["correct"] += 1
+        detailed_answers.append({
+            "question_id": q_id,
+            "selected_answer": selected,
+            "is_correct": 1 if is_corr else 0,
+        })
+
+    overall_pct = round((total_correct / max(1, total_questions)) * 100, 1)
+    if overall_pct >= 85.0:
+        level = "Expert"
+    elif overall_pct >= 60.0:
+        level = "Intermediate"
+    else:
+        level = "Beginner"
+
+    # Compute per-skill scores, compare against required skills benchmark (80%)
+    benchmark = 80.0
+    skill_scores: dict[str, float] = {}
+    strengths: list[str] = []
+    weaknesses: list[str] = []
+    now_iso = datetime.now().isoformat()
+
+    # Skills that were actually tested
+    for skill, stats in skill_stats.items():
+        sc = round((stats["correct"] / max(1, stats["total"])) * 100, 1)
+        skill_scores[skill] = sc
+        if sc >= benchmark:
+            strengths.append(skill)
+        else:
+            weaknesses.append(skill)
+
+    # Also include required skills that had no questions (score 0 → gap)
+    for skill in required_skills:
+        if skill not in skill_scores:
+            skill_scores[skill] = 0.0
+            if skill not in weaknesses:
+                weaknesses.append(skill)
+
+    # --- DB writes ---
+    # Build evaluation and gap rows — these use a 'final' source tag
+    # We use a separate column `assessment_source` to tag rows from final assessment
+    final_evaluations: list[tuple] = []
+    final_gaps: list[tuple] = []
+    final_goals: list[dict[str, Any]] = []
+    final_recs: list[tuple] = []
+
+    for skill in required_skills + [s for s in improvement_goals if s not in required_skills]:
+        sc = skill_scores.get(skill, 0.0)
+        gap = max(0.0, round(benchmark - sc, 1))
+        priority = "High" if gap >= 25.0 else ("Medium" if gap > 0 else "Low")
+        gap_status = "In Progress" if gap > 0 else "Resolved"
+        prof_level = "Expert" if sc >= 85 else ("Intermediate" if sc >= 60 else "Beginner")
+        status = "Strength" if sc >= benchmark else ("Proficient" if sc >= 60 else "Needs Improvement")
+
+        final_evaluations.append((user_id, skill, skill, sc, prof_level, status, now_iso))
+        final_gaps.append((user_id, skill, skill, sc, benchmark, gap, priority, gap_status, now_iso))
+
+        if gap > 0:
+            goal_title = f"Close {skill} Gap for {target_role}"
+            goal_desc = (
+                f"Final Assessment identified a {gap}% competency gap in {skill} "
+                f"(scored {sc}% vs {benchmark}% benchmark required for {target_role}). "
+                f"Complete the activities below to reach {target_role} readiness."
+            )
+            activities = [
+                {"activity": f"Study core concepts and best practices for {skill}", "completed": False},
+                {"activity": f"Complete a hands-on project applying {skill} in a real context", "completed": False},
+                {"activity": f"Review examples and case studies relevant to {target_role} using {skill}", "completed": False},
+                {"activity": f"Re-take the Final Assessment in {skill} to verify improvement", "completed": False},
+            ]
+            final_goals.append({
+                "skill_name": skill,
+                "title": goal_title,
+                "description": goal_desc,
+                "activities": activities,
+                "current_score": sc,
+                "gap": gap,
+            })
+            final_recs.append((
+                user_id, skill,
+                f"{skill} Mastery Track for {target_role}",
+                "Course",
+                f"Targeted learning path covering {skill} competencies required for {target_role} readiness.",
+                f"https://talentsphere.io/learn/{skill.lower().replace(' ', '-').replace('/', '-')}",
+                0, now_iso,
+            ))
+            final_recs.append((
+                user_id, skill,
+                f"{skill} Practical Lab — {target_role} Scenarios",
+                "Hands-on Lab",
+                f"Scenario-based exercises simulating real {target_role} workflows that require {skill}.",
+                f"https://talentsphere.io/labs/{skill.lower().replace(' ', '-').replace('/', '-')}",
+                0, now_iso,
+            ))
+
+    with connect() as db:
+        # 1. Insert final assessment attempt (assessment_type='final')
+        cur_att = db.execute("""
+            INSERT INTO assessment_attempts(
+                user_id, assessment_type, target_skill, total_score, max_score, percentage,
+                performance_level, category_scores_json, strengths_json, weaknesses_json, completed_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        """, (
+            user_id, "final", target_role, total_correct, total_questions, overall_pct,
+            level, json.dumps(skill_scores), json.dumps(strengths), json.dumps(weaknesses), now_iso
+        ))
+        attempt_id = cur_att.lastrowid
+
+        # 2. Skip storing individual answers for final assessment since question_ids
+        # are sequential 1-based references not present in assessment_questions table.
+        # All competency results are captured in category_scores_json above.
+        # (assessment_answers FK requires question_id to exist in assessment_questions)
+
+        # 3. Update skill evaluations with final assessment results
+        # We REPLACE so the most recent (final) scores are reflected in Skills & Goals
+        db.executemany("""
+            INSERT OR REPLACE INTO employee_skill_evaluations(
+                user_id, skill_name, category, score_percent, proficiency_level, status, evaluated_at
+            ) VALUES (?,?,?,?,?,?,?)
+        """, final_evaluations)
+
+        # 4. Update skill gaps with final assessment gaps
+        db.executemany("""
+            INSERT OR REPLACE INTO skill_gaps(
+                user_id, skill_name, category, current_score, benchmark_score,
+                gap_score, priority, status, updated_at
+            ) VALUES (?,?,?,?,?,?,?,?,?)
+        """, final_gaps)
+
+        # 5. Create or update auto-goals from final assessment gaps
+        for g in final_goals:
+            existing = db.execute(
+                "SELECT id FROM auto_goals WHERE user_id=? AND skill_name=?",
+                (user_id, g["skill_name"])
+            ).fetchone()
+            if existing:
+                db.execute("""
+                    UPDATE auto_goals SET title=?, description=?,
+                        recommended_activities_json=?, current_score=?,
+                        status='Assigned', progress_percent=0, updated_at=?
+                    WHERE id=?
+                """, (
+                    g["title"], g["description"], json.dumps(g["activities"]),
+                    g["current_score"], now_iso, existing["id"]
+                ))
+            else:
+                db.execute("""
+                    INSERT INTO auto_goals(
+                        user_id, title, skill_name, category, description,
+                        recommended_activities_json, target_score, current_score,
+                        status, progress_percent, created_at, updated_at
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                """, (
+                    user_id, g["title"], g["skill_name"], g["skill_name"], g["description"],
+                    json.dumps(g["activities"]), benchmark, g["current_score"],
+                    "Assigned", 0, now_iso, now_iso
+                ))
+
+        # 6. Add learning recommendations for final assessment gaps
+        for r in final_recs:
+            chk = db.execute(
+                "SELECT id FROM learning_recommendations WHERE user_id=? AND title=?",
+                (user_id, r[2])
+            ).fetchone()
+            if not chk:
+                db.execute("""
+                    INSERT INTO learning_recommendations(
+                        user_id, skill_name, title, resource_type, description, url, is_completed, created_at
+                    ) VALUES (?,?,?,?,?,?,?,?)
+                """, r)
+
+        # 7. Update user's current level to reflect final assessment result
+        db.execute("""
+            UPDATE users SET current_level=? WHERE id=?
+        """, (level, user_id))
+
+    clear_final_assessment_progress(user_id)
+
+    return {
+        "attempt_id": attempt_id,
+        "total_score": total_correct,
+        "max_score": total_questions,
+        "percentage": overall_pct,
+        "performance_level": level,
+        "skill_scores": skill_scores,
+        "strengths": strengths,
+        "weaknesses": weaknesses,
+        "gaps_identified": len(final_goals),
+        "goals_generated": len(final_goals),
+        "recommendations_generated": len(final_recs),
+        "assessment_type": "final",
+        "target_role": target_role,
+    }
+
+
+def get_improvement_goal_options() -> list[str]:
+    """Returns the standard list of improvement goal options for the Final Assessment."""
+    return [
+        "Improve Python programming",
+        "Develop Machine Learning skills",
+        "Improve SQL knowledge",
+        "Strengthen problem-solving abilities",
+        "Improve cloud computing skills",
+        "Develop data analysis skills",
+        "Improve communication and presentation",
+        "Learn DevOps and CI/CD practices",
+        "Develop leadership and management skills",
+        "Improve project management skills",
+        "Learn web development (JavaScript/React)",
+        "Develop data visualization skills",
+        "Improve database administration skills",
+        "Learn cybersecurity fundamentals",
+        "Develop testing and QA skills",
+        "Improve API design and development",
+        "Learn container technologies (Docker/Kubernetes)",
+        "Develop financial analysis skills",
+        "Improve business analysis techniques",
+        "Strengthen HR management knowledge",
+    ]

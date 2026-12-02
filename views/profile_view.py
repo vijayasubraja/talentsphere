@@ -118,6 +118,7 @@ def render_profile_page() -> None:
 <span class="ts-badge ts-badge-navy" style="font-size: 13px;">ID: {emp_id}</span>
 <span class="ts-badge ts-badge-teal" style="font-size: 13px;">📍 {location}</span>
 <span class="ts-badge ts-badge-success" style="font-size: 13px;">{completed_tasks}/{total_tasks} Tasks Completed</span>
+<span class="ts-badge ts-badge-info" style="font-size: 13px;">⏱ {exp_yrs} yrs experience</span>
 </div>
 </div>""")
 
@@ -192,7 +193,7 @@ def render_profile_page() -> None:
             with col_a3:
                 render_html(f"""<div style="line-height: 1.6; font-size: 15px;">
 <div>👔 <strong style="color: #FFFFFF;">Reporting Manager:</strong><br><span style="color: #00D2FF; font-weight: 600;">{rep_mgr}</span></div>
-<div style="margin-top: 0.5rem;">📅 <strong style="color: #FFFFFF;">Joining Date:</strong> <span style="color: #CBD5E1;">{join_dt}</span> · 📍 <strong style="color: #FFFFFF;">Location:</strong> <span style="color: #CBD5E1;">{loc_val}</span></div>
+<div style="margin-top: 0.5rem;">📅 <strong style="color: #FFFFFF;">Joining Date:</strong> <span style="color: #CBD5E1;">{join_dt}</span> · 📍 <strong style="color: #FFFFFF;">Work Location:</strong> <span style="color: #CBD5E1;">{loc_val}</span></div>
 </div>""")
 
         render_html("""<div style="height: 10px;"></div>""")
@@ -210,29 +211,46 @@ def render_profile_page() -> None:
             p_desc = work_details.get("process_description") or "Architecting and migrating multi-region Kubernetes clusters to GitOps workflows with automated security compliance and disaster recovery."
             resp = work_details.get("assigned_responsibilities") or "• Lead migration of core cluster orchestration to ArgoCD\n• Enforce zero-trust IAM policies across EKS workloads\n• Mentor junior DevOps engineers on Terraform modules\n• Maintain 99.95% cluster availability SLAs"
             deliv = work_details.get("expected_deliverables") or "1. Multi-cluster GitOps orchestration blueprint\n2. Real-time Prometheus/Grafana infrastructure alerting dashboards\n3. Zero-downtime rollback automation runbook"
+            t_comp_date = work_details.get("target_completion_date") or ""
+            s_goals = work_details.get("short_term_goals") or ""
+            l_goals = work_details.get("long_term_goals") or ""
 
             # Compact headline banner
             render_html(f"""<div style="background: #141826; border: 1px solid rgba(0, 210, 255, 0.25); border-left: 3.5px solid #00D2FF; border-radius: 10px; padding: 0.95rem 1.15rem; margin-bottom: 0.85rem;">
 <div style="font-size: 17px; font-weight: 800; color: #FFFFFF; margin-bottom: 0.25rem;">⚙️ Current Process: {p_name}</div>
 <div style="font-size: 14.5px; color: #CBD5E1; line-height: 1.5;">{p_desc}</div>
+<div style="margin-top: 0.55rem; font-size: 13.5px; color: #94A3B8;">🎯 Target Completion Date: <strong style="color: #00D2FF;">{t_comp_date or 'Not specified'}</strong></div>
 </div>""")
 
-            col_b1, col_b2 = st.columns(2)
-            with col_b1:
-                render_html("""<div style="background: #1B2032; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.95rem 1.15rem; height: 100%;">
-<div style="font-size: 15px; font-weight: 700; color: #00D2FF; margin-bottom: 0.45rem;">📋 Key Responsibilities</div>""")
-                for line in resp.strip().splitlines():
-                    if line.strip():
-                        render_html(f"<div style='font-size: 14px; color: #E2E8F0; margin-bottom: 0.3rem; line-height: 1.45;'>{line}</div>")
-                render_html("</div>")
+            if resp or deliv:
+                col_resp, col_deliv = st.columns(2)
+                with col_resp:
+                    if resp:
+                        render_html(f"""<div style="background: #121624; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; margin-bottom: 0.6rem;">
+<div style="font-size: 13px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem;">Assigned Responsibilities</div>
+<div style="font-size: 13.5px; color: #CBD5E1; line-height: 1.6; white-space: pre-line;">{resp}</div>
+</div>""")
+                with col_deliv:
+                    if deliv:
+                        render_html(f"""<div style="background: #121624; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; margin-bottom: 0.6rem;">
+<div style="font-size: 13px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem;">Expected Deliverables</div>
+<div style="font-size: 13.5px; color: #CBD5E1; line-height: 1.6; white-space: pre-line;">{deliv}</div>
+</div>""")
 
-            with col_b2:
-                render_html("""<div style="background: #1B2032; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.95rem 1.15rem; height: 100%;">
-<div style="font-size: 15px; font-weight: 700; color: #10B981; margin-bottom: 0.45rem;">📦 Expected Deliverables</div>""")
-                for line in deliv.strip().splitlines():
-                    if line.strip():
-                        render_html(f"<div style='font-size: 14px; color: #CBD5E1; margin-bottom: 0.3rem; line-height: 1.45;'>{line}</div>")
-                render_html("</div>")
+            if s_goals or l_goals:
+                col_sg, col_lg = st.columns(2)
+                with col_sg:
+                    if s_goals:
+                        render_html(f"""<div style="background: #121624; border: 1px solid rgba(16,185,129,0.2); border-radius: 8px; padding: 0.75rem 0.9rem;">
+<div style="font-size: 13px; font-weight: 700; color: #10B981; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem;">Short-Term Goals</div>
+<div style="font-size: 13.5px; color: #CBD5E1; line-height: 1.5; white-space: pre-line;">{s_goals}</div>
+</div>""")
+                with col_lg:
+                    if l_goals:
+                        render_html(f"""<div style="background: #121624; border: 1px solid rgba(0,210,255,0.18); border-radius: 8px; padding: 0.75rem 0.9rem;">
+<div style="font-size: 13px; font-weight: 700; color: #00D2FF; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem;">Long-Term Goals</div>
+<div style="font-size: 13.5px; color: #CBD5E1; line-height: 1.5; white-space: pre-line;">{l_goals}</div>
+</div>""")
 
         render_html("""<div style="height: 10px;"></div>""")
 
@@ -540,12 +558,22 @@ def render_profile_page() -> None:
                 current_resume_text = profile.get("resume_text", "")
                 if current_resume_text and current_resume_text.strip():
                     cur_words = len(current_resume_text.strip().split())
-                    render_html(f"""<div style="background: #141826; border: 1px solid rgba(16, 185, 129, 0.35); border-left: 3.5px solid #10B981; border-radius: 8px; padding: 0.85rem 1rem;">
+                    render_html(f"""<div style="background: #141826; border: 1px solid rgba(16, 185, 129, 0.35); border-left: 3.5px solid #10B981; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 0.6rem;">
 <div style="font-size: 14.5px; font-weight: 700; color: #FFFFFF; margin-bottom: 0.2rem;">✅ Active Resume On File</div>
 <div style="font-size: 13px; color: #CBD5E1;">• {cur_words} words stored<br>• Connected to ATS Resume Builder</div>
 </div>""")
                     with st.expander("👁️ View Stored Resume Text", expanded=False):
                         st.text_area("Resume Content", value=current_resume_text, height=140, disabled=True, key="txt_area_master_resume")
+                    if st.button("🗑️ Remove Stored Resume", key="btn_remove_profile_resume", use_container_width=True):
+                        # Clear resume_text from the database
+                        services.core.save_profile(uid, {"resume_text": ""})
+                        # Clear all resume-related session state
+                        st.session_state.pop("profile_pending_resume_text", None)
+                        st.session_state.pop("profile_pending_parsed", None)
+                        st.session_state.pop("extracted_resume_text", None)
+                        st.session_state.pop("profile_resume_uploader", None)
+                        st.toast("Resume removed. All stored resume information has been cleared.", icon="🗑️")
+                        st.rerun()
                 else:
                     render_html("""<div style="background: #1B2032; border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 1rem; text-align: center;">
 <div style="font-size: 14px; font-weight: 600; color: #CBD5E1;">No Resume Document On File</div>

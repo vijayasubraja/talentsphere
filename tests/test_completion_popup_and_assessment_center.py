@@ -41,10 +41,10 @@ def test_completion_popup_renders_with_exact_content():
     # 3. Supporting message
     assert "Your assessment has been successfully submitted. Your performance results are ready." in all_html
 
-    # 4. Continue to Assessment Center button
+    # 4. Continue to Dashboard button
     btn = at.button(key="btn_continue_to_assessment_center")
     assert btn is not None
-    assert btn.label == "Continue to Assessment Center"
+    assert "Dashboard" in btn.label
 
 
 def test_completion_popup_button_navigates_to_assessment_center():
@@ -70,18 +70,14 @@ def test_completion_popup_button_navigates_to_assessment_center():
     at.button(key="btn_continue_to_assessment_center").click().run()
     assert not at.exception
 
-    # Popup flag cleared and on Assessment Center
+    # Popup flag cleared and navigated to Dashboard (new behaviour)
     assert at.session_state.get("show_assessment_completion_popup") is False
-    assert at.session_state.get("current_page") == "Assessment Center"
+    assert at.session_state.get("current_page") == "Dashboard"
 
     all_html = " ".join([m.value for m in at.html])
-    # Heading is clean Assessment Center without tagline
-    assert "Assessment Center" in all_html
-    assert "TalentSphere – Assessment" not in all_html
-    # Shows Expert score
-    assert "15/15 – 100%" in all_html or "15 / 15" in all_html
-    assert "Expert" in all_html
-    assert "Excellent performance! You have demonstrated strong competency." in all_html
+    # Should be on Dashboard now
+    assert "PERFORMANCE & DEVELOPMENT DASHBOARD" in all_html
+    assert "Welcome back" in all_html
 
 
 def test_simplified_assessment_center_eleanor_vance():

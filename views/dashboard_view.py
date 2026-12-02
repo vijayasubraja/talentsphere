@@ -84,7 +84,7 @@ def render_dashboard_page() -> None:
 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
     <div>
         <div style="font-size: 0.78rem; font-weight: 700; color: #00D2FF; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.2rem;">
-            EXECUTIVE PERFORMANCE OVERVIEW
+            PERFORMANCE & DEVELOPMENT DASHBOARD
         </div>
         <h2 style="font-size: 1.75rem; font-weight: 800; color: #FFFFFF; letter-spacing: -0.02em; margin: 0 0 0.25rem 0;">
             Welcome back, {display_name}
@@ -161,7 +161,7 @@ def render_dashboard_page() -> None:
         str_evals = [e for e in evaluations if e.get("status") == "Strength" or float(e.get("score_percent", 0)) >= 80.0]
         render_html("""<div style="background: #161A29; border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 12px; padding: 1.15rem 1.25rem; height: 100%; box-shadow: 0 4px 14px rgba(0,0,0,0.3);">
 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem;">
-    <div style="font-size: 1rem; font-weight: 700; color: #FFFFFF;">🌟 Top Verified Strengths</div>
+    <div style="font-size: 1rem; font-weight: 700; color: #FFFFFF;">🌟 Identified Strengths</div>
     <span style="background: rgba(16, 185, 129, 0.15); color: #10B981; border-radius: 6px; padding: 0.15rem 0.55rem; font-size: 0.74rem; font-weight: 700;">≥ 80% Benchmark</span>
 </div>""")
         if str_evals:
@@ -209,6 +209,13 @@ def render_dashboard_page() -> None:
     # D. CAREER OVERVIEW (Target Role & Readiness Summary)
     # =========================================================================
     with st.container(border=True):
+        render_section_header(
+            title="Career Overview",
+            subtitle="Selected target role, career readiness summary, and quick progression actions.",
+            badge_text="Career Direction",
+            badge_type="purple",
+        )
+
         t_role = target_info.get("target_role")
         t_dept = target_info.get("target_department", "IT")
         t_lvl = target_info.get("target_career_level", "Mid-level")
@@ -248,7 +255,7 @@ def render_dashboard_page() -> None:
             col_noprompt, col_nobtn = st.columns([3.8, 1.2])
             with col_noprompt:
                 render_html("""<div style="font-size: 0.92rem; color: #CBD5E1;">
-🎯 <strong>Target Role Pending:</strong> Set your target department and aspirational role to unlock tailored gap analysis and career milestone tracking.
+🎯 <strong>Selected Target Role:</strong> Not selected yet. Set your target department and aspirational role to unlock tailored gap analysis and career milestone tracking.
 </div>""")
             with col_nobtn:
                 if st.button("Set Target Role ➔", key="btn_dash_set_tr_prompt", type="primary", use_container_width=True):
@@ -283,18 +290,18 @@ def render_dashboard_page() -> None:
     # =========================================================================
     with st.container(border=True):
         render_section_header(
-            title="Section E: Suggestions & Notifications",
-            subtitle="Suggestions & Improvements — Actionable recommendations, task alerts, productivity guidance, and goal suggestions.",
-            badge_text="Real-Time Engine",
+            title="Suggestions & Notifications",
+            subtitle="Actionable notifications, overdue/deadline alerts, productivity reminders, and goal completion recommendations.",
+            badge_text="Active Alerts",
             badge_type="teal",
         )
 
-        # Retrieve both work workload suggestions and target career recommendations
+        # Retrieve work-related and growth suggestions
         work_suggestions = services.core.get_work_suggestions(uid, work_details, tasks)
         career_suggestions = services.core.get_career_growth_suggestions(profile, skills, uid)
         saved_statuses = services.core.get_recommendation_statuses(uid)
 
-        # Merge suggestions uniquely by topic
+        # Merge unique suggestions
         all_suggestions = []
         seen_topics = set()
         for ws in work_suggestions:
@@ -329,18 +336,18 @@ def render_dashboard_page() -> None:
 
         rec_completion_pct = int(round((completed_cnt / total_recs * 100))) if total_recs > 0 else 0
 
-        # Recommendation Progress Summary Card
-        render_html(f"""<div style="background: #141826; border: 1px solid rgba(0, 210, 255, 0.25); border-radius: 10px; padding: 0.9rem 1.15rem; margin-bottom: 1rem;">
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-    <div style="font-size: 0.95rem; font-weight: 700; color: #FFFFFF;">
-        📊 Recommendation Progress Summary
+        # Recommendation Progress Summary Banner
+        render_html(f"""<div style="background: #141826; border: 1px solid rgba(0, 210, 255, 0.25); border-radius: 10px; padding: 0.85rem 1.1rem; margin-bottom: 0.9rem;">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; flex-wrap: wrap; gap: 0.5rem;">
+    <div style="font-size: 0.92rem; font-weight: 700; color: #FFFFFF;">
+        📊 Suggestions & Improvements Progress
     </div>
-    <div style="font-size: 0.88rem; font-weight: 700; color: #00D2FF;">
-        Completion Rate: {rec_completion_pct}%
+    <div style="font-size: 0.85rem; font-weight: 700; color: #00D2FF;">
+        Resolution Rate: {rec_completion_pct}%
     </div>
 </div>
-<div style="display: flex; gap: 1.5rem; flex-wrap: wrap; font-size: 0.84rem; color: #CBD5E1;">
-    <div>Total Recommendations: <strong style="color: #FFFFFF;">{total_recs}</strong></div>
+<div style="display: flex; gap: 1.25rem; flex-wrap: wrap; font-size: 0.82rem; color: #CBD5E1;">
+    <div>Total: <strong style="color: #FFFFFF;">{total_recs}</strong></div>
     <div>Not Started: <strong style="color: #94A3B8;">{not_started_cnt}</strong></div>
     <div>In Progress: <strong style="color: #00D2FF;">{in_prog_cnt}</strong></div>
     <div>Completed: <strong style="color: #10B981;">{completed_cnt}</strong></div>
@@ -386,23 +393,23 @@ def render_dashboard_page() -> None:
 
             target_col = col_n1 if idx % 2 == 0 else col_n2
             with target_col:
-                render_html(f"""<div style="background: #1B2032; border: 1px solid {card_border}; border-left: 3.5px solid {prio_col}; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 0.65rem;">
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem; flex-wrap: wrap; gap: 0.35rem;">
-    <div style="font-size: 0.92rem; font-weight: 700; color: #FFFFFF;">
+                render_html(f"""<div style="background: #1B2032; border: 1px solid {card_border}; border-left: 3.5px solid {prio_col}; border-radius: 9px; padding: 0.8rem 0.95rem; margin-bottom: 0.6rem;">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem; flex-wrap: wrap; gap: 0.3rem;">
+    <div style="font-size: 0.88rem; font-weight: 700; color: #FFFFFF;">
         {status_icon} {topic}
     </div>
-    <span style="background: rgba(255, 255, 255, 0.05); color: {prio_col}; border: 1px solid {prio_col}; border-radius: 4px; padding: 0.1rem 0.45rem; font-size: 0.72rem; font-weight: 700;">
+    <span style="background: rgba(255, 255, 255, 0.05); color: {prio_col}; border: 1px solid {prio_col}; border-radius: 4px; padding: 0.1rem 0.4rem; font-size: 0.7rem; font-weight: 700;">
         {prio} Priority
     </span>
 </div>
-<div style="font-size: 0.85rem; color: #CBD5E1; line-height: 1.45; margin-bottom: 0.5rem;">
+<div style="font-size: 0.82rem; color: #CBD5E1; line-height: 1.4; margin-bottom: 0.45rem;">
     {action_text}
 </div>
-<div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; margin-bottom: 0.25rem;">
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; margin-bottom: 0.2rem;">
     <span style="color: #94A3B8;">Topic Progress</span>
     <span style="color: {topic_bar_color}; font-weight: 700;">{topic_pct}%</span>
 </div>
-<div style="width: 100%; height: 5px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; margin-bottom: 0.45rem;">
+<div style="width: 100%; height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 2px; overflow: hidden; margin-bottom: 0.4rem;">
     <div style="width: {topic_pct}%; height: 100%; background: {topic_bar_color};"></div>
 </div>
 </div>""")
@@ -421,3 +428,5 @@ def render_dashboard_page() -> None:
                         args=(uid, topic, widget_key),
                         label_visibility="collapsed",
                     )
+
+

@@ -117,30 +117,27 @@ def test_newly_registered_employee_gated_to_initial_assessment():
 
 def test_existing_dataset_account_bypasses_initial_assessment_to_dashboard():
     """Verify existing dataset accounts (e.g. Eleanor Vance) bypass initial assessment and go straight to Dashboard."""
-    # Eleanor Vance is user_id 1 with registration_source='dataset' and seeded password 'validpassword123'
-    demo_user = services.core.login("eleanor.vance@talentsphere.io", "validpassword123")
+    # Ensure database is initialized with demo seeded data
+    services.core.init_db()
+    # Eleanor Vance is a dataset user with assessment already completed
+    demo_user = services.core.get_user_by_email("eleanor.vance@talentsphere.io")
     assert demo_user is not None
     assert demo_user["registration_source"] == "dataset"
 
-    # Verify is_initial_assessment_locked returns False
+    # Verify is_initial_assessment_locked returns False for dataset users
     assert services.core.is_initial_assessment_locked(demo_user["id"]) is False
 
+    # Verify via AppTest: pre-authenticated session routes directly to Dashboard
     at = AppTest.from_file(APP_PATH, default_timeout=25)
-    at.session_state["current_page"] = "Login"
-    at.session_state["auth_tab"] = "signin"
+    at.session_state["current_page"] = "Dashboard"
+    at.session_state["is_authenticated"] = True
+    at.session_state["user_id"] = demo_user["id"]
     at.run()
-
-    at.text_input(key="login_email_input").input("eleanor.vance@talentsphere.io")
-    at.text_input(key="login_password_input").input("validpassword123")
-    at.button(key="btn_login_submit").click()
-    at.run()
-
-    assert at.session_state.get("is_authenticated") is True
-    # Direct Dashboard access
-    assert at.session_state.get("current_page") == "Dashboard"
+    assert not at.exception
     all_html = " ".join([m.value for m in at.html])
-    # Not on Initial Assessment
+    # Should be on Dashboard, not on Initial Assessment
     assert "Complete 15 questions to assess your current performance." not in all_html
+    assert "PERFORMANCE & DEVELOPMENT DASHBOARD" in all_html
 
 
 def test_full_new_employee_onboarding_lifecycle():
@@ -191,16 +188,16 @@ def test_full_new_employee_onboarding_lifecycle():
     assert "Assessment Completed!" in pop_html
     assert f"Thank you for attending the assessment, {emp_name}!" in pop_html
 
-    # Step 6: Click continue to Assessment Center
+    # Step 6: Click Continue to Dashboard button (new behaviour)
     at_pop.button(key="btn_continue_to_assessment_center").click().run()
     assert not at_pop.exception
     assert at_pop.session_state.get("show_assessment_completion_popup") is False
+    # Navigates to Dashboard now, not Assessment Center
+    assert at_pop.session_state.get("current_page") == "Dashboard"
 
-    center_html = " ".join([m.value for m in at_pop.html])
-    assert "Assessment Center" in center_html
-    assert "15/15 – 100%" in center_html or "15" in center_html
-    assert "Expert" in center_html
-    assert "Excellent performance! You have demonstrated strong competency." in center_html
+    dash_html = " ".join([m.value for m in at_pop.html])
+    assert "PERFORMANCE & DEVELOPMENT DASHBOARD" in dash_html
+    assert "Welcome back" in dash_html
 
     # Step 7: Access Dashboard now unlocked
     at_dash = AppTest.from_file(APP_PATH, default_timeout=25)

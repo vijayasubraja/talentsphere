@@ -1,23 +1,10 @@
 [theme]
-base = "light"
-primaryColor = "#126E72"
-backgroundColor = "#F5F8F8"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#18313A"
-borderColor = "#D8E3E5"
-codeBackgroundColor = "#EDF3F3"
+base = "dark"
+primaryColor = "#00D2FF"
+backgroundColor = "#0B0E17"
+secondaryBackgroundColor = "#161A29"
+textColor = "#FFFFFF"
 font = "sans serif"
-headingFont = "sans serif"
-showWidgetBorder = true
-showSidebarBorder = true
-baseRadius = "large"
-buttonRadius = "medium"
-
-[theme.sidebar]
-backgroundColor = "#EEF4F4"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#18313A"
-borderColor = "#D8E3E5"
 
 [server]
 headless = true

@@ -1384,27 +1384,36 @@ def get_dark_theme_css() -> str:
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='22' x2='18' y1='12' y2='12'/%3E%3Cline x1='6' x2='2' y1='12' y2='12'/%3E%3Cline x1='12' x2='12' y1='6' y2='2'/%3E%3Cline x1='12' x2='12' y1='22' y2='18'/%3E%3C/svg%3E") !important;
     }
 
-    /* 4. Skills & Goals: Lucide target */
+    /* 4. Final Assessment: Lucide clipboard-check */
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(4) label::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="3"])::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"])::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Final"])::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Assessment"])::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(4)::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='8' height='4' x='8' y='2' rx='1' ry='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Cpath d='m9 14 2 2 4-4'/%3E%3C/svg%3E") !important;
+    }
+
+    /* 5. Skills & Goals: Lucide target */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5) label::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="4"])::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"])::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(5)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E") !important;
     }
 
-    /* 5. Resume Builder: Lucide file-user */
-    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5) label::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="4"])::before,
+    /* 6. Resume Builder: Lucide file-user */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6) label::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="5"])::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"])::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(5)::before {
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(6)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3Cpath d='M15 18a3 3 0 0 0-6 0'/%3E%3C/svg%3E") !important;
     }
 
-    /* 6. Career Development: Lucide trending-up */
-    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6) label::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="5"])::before,
+    /* 7. Career Development: Lucide trending-up */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(7) label::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="6"])::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Career"])::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(6)::before {
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(7)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 7 13.5 15.5 8.5 10.5 2 17'/%3E%3Cpolyline points='16 7 22 7 22 13'/%3E%3C/svg%3E") !important;
     }
 
@@ -1445,22 +1454,31 @@ def get_dark_theme_css() -> str:
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(4)[data-selected="true"] label::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"]:nth-of-type(4)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="3"]:checked)::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"]:checked)::before {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E") !important;
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Final"]:checked)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Assessment"]:checked)::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='8' height='4' x='8' y='2' rx='1' ry='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Cpath d='m9 14 2 2 4-4'/%3E%3C/svg%3E") !important;
     }
 
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5) label:hover::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5)[data-selected="true"] label::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"]:nth-of-type(5)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="4"]:checked)::before,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"]:checked)::before {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3Cpath d='M15 18a3 3 0 0 0-6 0'/%3E%3C/svg%3E") !important;
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"]:checked)::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E") !important;
     }
 
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6) label:hover::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6)[data-selected="true"] label::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"]:nth-of-type(6)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="5"]:checked)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"]:checked)::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/%3E%3Ccircle cx='12' cy='13' r='2'/%3E%3Cpath d='M15 18a3 3 0 0 0-6 0'/%3E%3C/svg%3E") !important;
+    }
+
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(7) label:hover::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(7)[data-selected="true"] label::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"]:nth-of-type(7)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="6"]:checked)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Career"]:checked)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2300D2FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 7 13.5 15.5 8.5 10.5 2 17'/%3E%3Cpolyline points='16 7 22 7 22 13'/%3E%3C/svg%3E") !important;
     }
@@ -1603,7 +1621,8 @@ def get_dark_theme_css() -> str:
         box-sizing: border-box !important;
     }
 
-    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button {
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button,
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:not(:hover):not(:active):not(:focus) {
         background: #161A29 !important;
         background-color: #161A29 !important;
         border: 1px solid rgba(0, 210, 255, 0.22) !important;
@@ -1625,6 +1644,8 @@ def get_dark_theme_css() -> str:
         box-sizing: border-box !important;
         overflow: hidden !important;
         position: relative !important;
+        box-shadow: none !important;
+        outline: none !important;
     }
 
     /* Inner flex row container if present */
@@ -2318,22 +2339,22 @@ def get_dark_theme_css() -> str:
         border-radius: 50%;
     }
 
-    /* Radio Filter Pills */
-    div[data-testid="stRadio"] > div {
+    /* Scoped Radio Filter Pills (only when explicitly placed in .ts-radio-pills container) */
+    .ts-radio-pills div[data-testid="stRadio"] > div {
         background: #121624 !important;
         border: 1px solid rgba(255, 255, 255, 0.08) !important;
         border-radius: 12px !important;
         padding: 4px !important;
     }
 
-    div[data-testid="stRadio"] label {
+    .ts-radio-pills div[data-testid="stRadio"] label {
         color: #CBD5E1 !important;
         font-weight: 600 !important;
         padding: 0.35rem 0.85rem !important;
         border-radius: 8px !important;
     }
 
-    div[data-testid="stRadio"] label[data-checked="true"] {
+    .ts-radio-pills div[data-testid="stRadio"] label[data-checked="true"] {
         background: #1B2032 !important;
         color: #00D2FF !important;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
@@ -2422,6 +2443,296 @@ def get_dark_theme_css() -> str:
         color: #FFFFFF !important;
         opacity: 1 !important;
         background: rgba(255, 255, 255, 0.12) !important;
+    }
+
+    /* =========================================================================
+       VISIBILITY & CONTRAST AUDIT FIXES
+       ========================================================================= */
+
+    /* --- Account Settings Popover: force dark background across all states --- */
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button,
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:focus,
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:active,
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button:visited,
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button[aria-expanded="true"] {
+        background: #161A29 !important;
+        background-color: #161A29 !important;
+        color: #CBD5E1 !important;
+        border: 1px solid rgba(0, 210, 255, 0.22) !important;
+        box-shadow: none !important;
+    }
+
+    /* Ensure popover button text is always readable — override Streamlit's global color:inherit */
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button p,
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button span:not([class*="material"]):not([class*="symbol"]),
+    section[data-testid="stSidebar"] div[data-testid="stPopover"] > button [data-testid="stMarkdownContainer"] p {
+        color: #CBD5E1 !important;
+        font-size: 0.86rem !important;
+        font-weight: 600 !important;
+        background: transparent !important;
+    }
+
+    /* --- Sidebar nav label text: always light on dark background --- */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label p,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label span,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label [data-testid="stMarkdownContainer"] p {
+        color: #CBD5E1 !important;
+    }
+
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover p,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover span {
+        color: #FFFFFF !important;
+    }
+
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) span,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label[data-selected="true"] p,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"] p {
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }
+
+    /* --- Sidebar general button text: dark-mode compatible --- */
+    section[data-testid="stSidebar"] div.stButton > button,
+    section[data-testid="stSidebar"] div.stButton > button p,
+    section[data-testid="stSidebar"] div.stButton > button span {
+        font-family: 'Poppins', 'Inter', sans-serif !important;
+    }
+
+    /* View Profile button */
+    section[data-testid="stSidebar"] div:has(> .ts-view-profile-anchor) div.stButton button,
+    section[data-testid="stSidebar"] div:has(> .ts-view-profile-anchor) div.stButton button p {
+        color: #00D2FF !important;
+        background-color: transparent !important;
+    }
+
+    /* Sign Out button */
+    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_signout"],
+    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_signout"] p {
+        color: #FDA4AF !important;
+    }
+
+    /* Reset Data button */
+    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_reset"],
+    section[data-testid="stSidebar"] div.stButton button[key="btn_sidebar_reset"] p {
+        color: #CBD5E1 !important;
+    }
+
+    /* --- Selectbox inside sidebar: dark background, light text --- */
+    section[data-testid="stSidebar"] div[data-baseweb="select"],
+    section[data-testid="stSidebar"] div[data-baseweb="select"] > div,
+    section[data-testid="stSidebar"] div[data-baseweb="select"] div[role="combobox"] {
+        background-color: #121624 !important;
+        background: #121624 !important;
+        color: #FFFFFF !important;
+        border-color: rgba(0, 210, 255, 0.22) !important;
+    }
+
+    section[data-testid="stSidebar"] div[data-baseweb="select"] * {
+        color: #FFFFFF !important;
+    }
+
+    /* --- Selectbox in main content (outside sidebar): white background, dark text --- */
+    .main div[data-baseweb="select"],
+    .main div[data-baseweb="select"] > div,
+    .main div[data-baseweb="select"] div[role="combobox"],
+    div[data-testid="stMain"] div[data-baseweb="select"],
+    div[data-testid="stMain"] div[data-baseweb="select"] > div {
+        background-color: #FFFFFF !important;
+        background: #FFFFFF !important;
+        color: #0F172A !important;
+    }
+
+    .main div[data-baseweb="select"] *,
+    div[data-testid="stMain"] div[data-baseweb="select"] * {
+        color: #0F172A !important;
+    }
+
+    /* --- Containers in dark theme should never go white --- */
+    div[data-testid="stVerticalBlockBorderWrapper"] > div {
+        background: transparent !important;
+    }
+
+    /* --- Expander header text: always visible --- */
+    div[data-testid="stExpander"] summary p,
+    div[data-testid="stExpander"] summary span {
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
+    }
+
+    div[data-testid="stExpander"] {
+        background: #161A29 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 12px !important;
+    }
+
+    div[data-testid="stExpander"] summary:hover p,
+    div[data-testid="stExpander"] summary:hover span {
+        color: #00D2FF !important;
+    }
+
+    /* --- Caption and helper text: visible muted gray --- */
+    .stCaption, .stCaption p,
+    div[data-testid="stCaptionContainer"] p,
+    small {
+        color: #94A3B8 !important;
+    }
+
+    /* --- Alert boxes: ensure text is readable --- */
+    div[data-testid="stAlert"] {
+        border-radius: 10px !important;
+    }
+
+    div[data-testid="stAlert"] p,
+    div[data-testid="stAlert"] span,
+    div[data-testid="stAlert"] div {
+        color: #FFFFFF !important;
+    }
+
+    /* --- Metric widget: dark-theme readable values --- */
+    div[data-testid="stMetric"] label,
+    div[data-testid="stMetric"] label p {
+        color: #94A3B8 !important;
+        font-size: 0.82rem !important;
+        font-weight: 600 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.04em !important;
+    }
+
+    div[data-testid="stMetricValue"],
+    div[data-testid="stMetricValue"] > div {
+        color: #FFFFFF !important;
+        font-weight: 800 !important;
+    }
+
+    div[data-testid="stMetricDelta"] {
+        font-weight: 600 !important;
+    }
+
+    /* --- Dataframe / table: dark readable --- */
+    div[data-testid="stDataFrame"],
+    div[data-testid="stTable"],
+    table {
+        background: #161A29 !important;
+        color: #E2E8F0 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 10px !important;
+    }
+
+    div[data-testid="stDataFrame"] th,
+    table th {
+        background: #121624 !important;
+        color: #94A3B8 !important;
+        font-weight: 700 !important;
+        font-size: 0.82rem !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.04em !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+
+    div[data-testid="stDataFrame"] td,
+    table td {
+        color: #E2E8F0 !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+    }
+
+    /* --- Multiselect chips: readable on dark background --- */
+    div[data-baseweb="tag"] {
+        background: rgba(0, 210, 255, 0.15) !important;
+        color: #00D2FF !important;
+        border: 1px solid rgba(0, 210, 255, 0.35) !important;
+        border-radius: 6px !important;
+    }
+
+    div[data-baseweb="tag"] span {
+        color: #00D2FF !important;
+    }
+
+    div[data-baseweb="tag"] button,
+    div[data-baseweb="tag"] button svg {
+        color: #00D2FF !important;
+        fill: #00D2FF !important;
+    }
+
+    /* --- Checkbox labels in dark theme --- */
+    div[data-testid="stCheckbox"] label span,
+    div[data-testid="stCheckbox"] label p {
+        color: #E2E8F0 !important;
+        font-weight: 500 !important;
+    }
+
+    /* --- Radio buttons in main content (not sidebar): readable --- */
+    .main div[data-testid="stRadio"] label p,
+    .main div[data-testid="stRadio"] label span,
+    div[data-testid="stMain"] div[data-testid="stRadio"] label p {
+        color: #E2E8F0 !important;
+        font-weight: 500 !important;
+    }
+
+    .main div[data-testid="stRadio"] label:has(input:checked) p,
+    div[data-testid="stMain"] div[data-testid="stRadio"] label:has(input:checked) p {
+        color: #00D2FF !important;
+        font-weight: 700 !important;
+    }
+
+    /* --- File uploader: visible on dark background --- */
+    div[data-testid="stFileUploader"] > div {
+        background: #121624 !important;
+        border: 1px dashed rgba(0, 210, 255, 0.35) !important;
+        border-radius: 10px !important;
+        color: #CBD5E1 !important;
+    }
+
+    div[data-testid="stFileUploader"] span,
+    div[data-testid="stFileUploader"] p {
+        color: #CBD5E1 !important;
+    }
+
+    /* --- Horizontal divider: subtle dark border --- */
+    hr {
+        border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+
+    /* --- Scroll bars: dark, thin, teal accent --- */
+    ::-webkit-scrollbar {
+        width: 6px !important;
+        height: 6px !important;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent !important;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: rgba(0, 210, 255, 0.3) !important;
+        border-radius: 3px !important;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: rgba(0, 210, 255, 0.55) !important;
+    }
+
+    /* --- Sidebar text input placeholder: visible --- */
+    section[data-testid="stSidebar"] div[data-testid="stTextInput"] input,
+    section[data-testid="stSidebar"] div[data-testid="stTextInput"] input::placeholder {
+        color: #FFFFFF !important;
+    }
+
+    section[data-testid="stSidebar"] div[data-testid="stTextInput"] input::placeholder {
+        color: #64748B !important;
+        opacity: 1 !important;
+    }
+
+    /* --- Responsive mobile: sidebar text readable --- */
+    @media (max-width: 640px) {
+        section[data-testid="stSidebar"] div[role="radiogroup"] label p,
+        section[data-testid="stSidebar"] div[role="radiogroup"] label span {
+            font-size: 0.9rem !important;
+        }
+
+        section[data-testid="stSidebar"] div[data-testid="stPopover"] > button {
+            font-size: 0.82rem !important;
+        }
     }
     </style>
     """

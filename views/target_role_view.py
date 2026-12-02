@@ -143,12 +143,10 @@ def render_target_role_page() -> None:
         st.session_state["_target_role_submitted_success"] = False
         st.success("🎉 Target career details saved successfully! Your profile has been updated.")
 
-    # Form Container
+    # =========================================================================
+    # SECTION A: TARGET CAREER DIRECTION & ROLE
+    # =========================================================================
     with st.container(border=True):
-
-        # =====================================================================
-        # SECTION A: TARGET CAREER DIRECTION & ROLE
-        # =====================================================================
         render_section_header(
             title="Section A: Target Career Details",
             subtitle="Specify your desired department, aspirational role, target seniority tier, and work preferences.",
@@ -170,15 +168,20 @@ def render_target_role_page() -> None:
             )
 
             # Dynamic Job Role Options based on Target Department
-            role_options = services.core.get_department_roles(val_target_dept)
+            role_options_base = services.core.get_department_roles(val_target_dept)
+            # Prepend placeholder so skills only appear after the user makes an active choice
+            ROLE_PLACEHOLDER = "-- Select a Role --"
+            role_options = [ROLE_PLACEHOLDER] + role_options_base
             saved_t_role = saved_data.get("target_role", "")
 
-            # Determine default index
-            if saved_t_role in role_options:
+            # Determine default index (placeholder = 0, saved role takes priority)
+            if saved_t_role and saved_t_role in role_options_base:
                 role_idx = role_options.index(saved_t_role)
                 is_custom_initially = False
-            elif saved_t_role:
-                role_idx = role_options.index("Other (Specify custom role)") if "Other (Specify custom role)" in role_options else len(role_options) - 1
+            elif saved_t_role and saved_t_role not in role_options_base and saved_t_role != ROLE_PLACEHOLDER:
+                # Custom role previously saved
+                other_opt = "Other (Specify custom role)"
+                role_idx = role_options.index(other_opt) if other_opt in role_options else 0
                 is_custom_initially = True
             else:
                 role_idx = 0
@@ -203,6 +206,8 @@ def render_target_role_page() -> None:
                     help="Enter your exact target job title.",
                 )
                 final_target_role = val_custom_role.strip()
+            elif val_selected_role == ROLE_PLACEHOLDER:
+                final_target_role = ""
             else:
                 final_target_role = val_selected_role
 
@@ -237,14 +242,15 @@ def render_target_role_page() -> None:
                 help="Desired working arrangement.",
             )
 
-        render_html("""<div style="height: 1.25rem;"></div>""")
+    render_html("""<div style="height: 10px;"></div>""")
 
-        # =====================================================================
-        # SECTION B: CAREER TRANSITION & GROWTH GOALS
-        # =====================================================================
+    # =========================================================================
+    # SECTION B: CAREER TRANSITION & GROWTH GOALS
+    # =========================================================================
+    with st.container(border=True):
         render_section_header(
-            title="Section B: Career Goals & Transition Motivation",
-            subtitle="Articulate your primary objective, transition motivation, and milestones for career progression.",
+            title="Section B: Career Goals & Improvement Objectives",
+            subtitle="Articulate your primary objective, transition motivation, milestones, and specific skills you want to improve.",
             badge_text="Step 2 of 3: Goals",
             badge_type="teal",
         )
@@ -280,11 +286,40 @@ def render_target_role_page() -> None:
                 height=100,
             )
 
-        render_html("""<div style="height: 1.25rem;"></div>""")
+        # --- Improvement Goals multi-select (drives Final Assessment question generation) ---
+        all_goal_options = services.core.get_improvement_goal_options()
+        # Also add role-specific skills as selectable goals so users can focus on them
+        if final_target_role:
+            role_skills_for_goals = services.core.get_role_required_skills(final_target_role, val_target_dept)
+            for rs in role_skills_for_goals:
+                opt = f"Improve {rs}"
+                if opt not in all_goal_options:
+                    all_goal_options.append(opt)
 
-        # =====================================================================
-        # SECTION C: TIMELINE & REQUIRED COMPETENCIES
-        # =====================================================================
+        saved_imp_goals_raw = saved_data.get("improvement_goals", "") or ""
+        saved_imp_goals = [g.strip() for g in saved_imp_goals_raw.split(",") if g.strip()]
+        valid_saved_imp = [g for g in saved_imp_goals if g in all_goal_options]
+
+        val_improvement_goals = st.multiselect(
+            "Improvement Goals for Final Assessment 🎯",
+            options=all_goal_options,
+            default=valid_saved_imp,
+            key="tr_improvement_goals",
+            help="Select the specific skills and areas you want the Final Assessment to evaluate. These drive role-specific question generation.",
+            max_selections=8,
+        )
+        render_html("""
+        <div style="font-size: 0.82rem; color: #94A3B8; margin-top: 0.3rem;">
+            💡 These goals are used to generate your personalised <strong>Final Assessment</strong> questions and direct your career gap analysis.
+        </div>
+        """)
+
+    render_html("""<div style="height: 10px;"></div>""")
+
+    # =========================================================================
+    # SECTION C: TIMELINE & REQUIRED COMPETENCIES
+    # =========================================================================
+    with st.container(border=True):
         render_section_header(
             title="Section C: Achievement Timeline & Required Skills",
             subtitle="Target timeframe for milestone achievement and primary competencies required for the target role.",
@@ -306,92 +341,111 @@ def render_target_role_page() -> None:
             )
 
         with col_t2:
-            # Dynamically derive standard required skills for this target role
-            role_skills = services.core.get_role_required_skills(final_target_role, val_target_dept)
-            saved_skills_raw = saved_data.get("required_skills", "")
-            saved_skills_list = [s.strip() for s in saved_skills_raw.split(",") if s.strip()] if saved_skills_raw else role_skills
+            if final_target_role:
+                # Dynamically derive standard required skills for this target role
+                role_skills = services.core.get_role_required_skills(final_target_role, val_target_dept)
+                saved_skills_raw = saved_data.get("required_skills", "")
+                # Only pre-select saved skills that belong to the current role's catalog
+                # This prevents skills from a previous role bleeding into the new selection
+                saved_skills_list = [s.strip() for s in saved_skills_raw.split(",") if s.strip()] if saved_skills_raw else []
+                valid_saved = [s for s in saved_skills_list if s in role_skills]
+                default_selection = valid_saved if valid_saved else role_skills[:5]
+            else:
+                # No role selected yet — no skills displayed
+                role_skills = []
+                default_selection = []
 
             val_required_skills = st.multiselect(
                 "Target Role Core Required Skills (Key Focus Areas)",
-                options=list(dict.fromkeys(role_skills + saved_skills_list)),
-                default=[s for s in saved_skills_list if s in role_skills] or role_skills[:5],
+                options=role_skills,
+                default=default_selection,
                 key="tr_required_skills_sel",
                 help="Select the core competencies you need to develop or demonstrate for your target role.",
             )
 
-        # Visual preview of competencies for target role
-        if role_skills:
-            skill_badges = "".join([f"<span class='ts-badge ts-badge-navy' style='margin: 0.2rem 0.3rem 0.2rem 0; font-size: 0.82rem;'>⚡ {s}</span>" for s in role_skills])
-            render_html(f"""
-            <div style="background: #141826; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.85rem 1.15rem; margin-top: 0.5rem;">
-                <div style="font-size: 0.85rem; font-weight: 700; color: #00D2FF; margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;">
-                    Target Role Skill Catalog Benchmark: {final_target_role}
+            if final_target_role and role_skills:
+                # Visual preview of competencies for selected role
+                skill_badges = "".join([
+                    f"<span class='ts-badge ts-badge-navy' style='margin: 0.2rem 0.3rem 0.2rem 0; font-size: 0.82rem;'>⚡ {s}</span>"
+                    for s in role_skills
+                ])
+                render_html(f"""
+                <div style="background: #141826; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.85rem 1.15rem; margin-top: 0.5rem;">
+                    <div style="font-size: 0.85rem; font-weight: 700; color: #00D2FF; margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                        Skill Catalog: {final_target_role}
+                    </div>
+                    <div style="display: flex; flex-wrap: wrap; align-items: center;">
+                        {skill_badges}
+                    </div>
                 </div>
-                <div style="display: flex; flex-wrap: wrap; align-items: center;">
-                    {skill_badges}
+                """)
+            elif not final_target_role:
+                render_html("""
+                <div style="background: #141826; border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 1rem 1.15rem; text-align: center; margin-top: 0.25rem;">
+                    <div style="font-size: 0.88rem; color: #64748B;">Select a target role above to see required skills.</div>
                 </div>
-            </div>
-            """)
+                """)
 
-        render_html("""<div style="height: 1.5rem;"></div>""")
+    render_html("""<div style="height: 10px;"></div>""")
 
-        # =====================================================================
-        # SUBMIT & VALIDATION CONTROLS
-        # =====================================================================
-        col_btn1, col_btn2, col_btn3 = st.columns([1.5, 2, 1.5])
-        with col_btn2:
-            btn_submit = st.button(
-                "Confirm Target Role & Save Career Goals ➔",
-                key="btn_submit_target_role",
-                type="primary",
-                use_container_width=True,
-            )
+    # =========================================================================
+    # SUBMIT & VALIDATION CONTROLS
+    # =========================================================================
+    col_btn1, col_btn2, col_btn3 = st.columns([1.5, 2, 1.5])
+    with col_btn2:
+        btn_submit = st.button(
+            "Confirm Target Role & Save Career Goals ➔",
+            key="btn_submit_target_role",
+            type="primary",
+            use_container_width=True,
+        )
 
-        if btn_submit:
-            errors: list[str] = []
-            if not val_target_dept:
-                errors.append("Target Department is required.")
-            if not final_target_role or final_target_role == "Other (Specify custom role)":
-                errors.append("Please specify a valid Target Job Role.")
-            if not val_target_lvl:
-                errors.append("Target Career Level is required.")
-            if not val_pref_ind:
-                errors.append("Preferred Industry is required.")
-            if not val_pref_mode:
-                errors.append("Preferred Work Mode is required.")
-            if not val_career_goal:
-                errors.append("Primary Career Motivation / Goal is required.")
+    if btn_submit:
+        errors: list[str] = []
+        if not val_target_dept:
+            errors.append("Target Department is required.")
+        if not final_target_role or final_target_role == "Other (Specify custom role)":
+            errors.append("Please specify a valid Target Job Role.")
+        if not val_target_lvl:
+            errors.append("Target Career Level is required.")
+        if not val_pref_ind:
+            errors.append("Preferred Industry is required.")
+        if not val_pref_mode:
+            errors.append("Preferred Work Mode is required.")
+        if not val_career_goal:
+            errors.append("Primary Career Motivation / Goal is required.")
 
-            if errors:
-                for err in errors:
-                    st.error(f"⚠️ {err}")
+        if errors:
+            for err in errors:
+                st.error(f"⚠️ {err}")
+        else:
+            # Include current baseline details from profile to preserve full schema integrity
+            form_payload = {
+                "employment_status": curr_emp_status,
+                "current_department": curr_dept,
+                "current_designation": curr_desig,
+                "total_experience": curr_exp,
+                "current_organization": curr_org,
+                "target_department": val_target_dept,
+                "target_role": final_target_role,
+                "target_career_level": val_target_lvl,
+                "preferred_industry": val_pref_ind,
+                "preferred_work_mode": val_pref_mode,
+                "career_goal": val_career_goal,
+                "short_term_goal": val_st_goal.strip(),
+                "long_term_goal": val_lt_goal.strip(),
+                "achievement_timeline": val_timeline,
+                "required_skills": ", ".join(val_required_skills),
+                "improvement_goals": ", ".join(val_improvement_goals),
+            }
+
+            ok, msg = services.core.save_target_role(uid, form_payload)
+            if ok:
+                st.session_state["target_role_info"] = form_payload
+                st.session_state["_target_role_saved_prompt"] = True
+                st.rerun()
             else:
-                # Include current baseline details from profile to preserve full schema integrity
-                form_payload = {
-                    "employment_status": curr_emp_status,
-                    "current_department": curr_dept,
-                    "current_designation": curr_desig,
-                    "total_experience": curr_exp,
-                    "current_organization": curr_org,
-                    "target_department": val_target_dept,
-                    "target_role": final_target_role,
-                    "target_career_level": val_target_lvl,
-                    "preferred_industry": val_pref_ind,
-                    "preferred_work_mode": val_pref_mode,
-                    "career_goal": val_career_goal,
-                    "short_term_goal": val_st_goal.strip(),
-                    "long_term_goal": val_lt_goal.strip(),
-                    "achievement_timeline": val_timeline,
-                    "required_skills": ", ".join(val_required_skills),
-                }
-
-                ok, msg = services.core.save_target_role(uid, form_payload)
-                if ok:
-                    st.session_state["target_role_info"] = form_payload
-                    st.session_state["_target_role_saved_prompt"] = True
-                    st.rerun()
-                else:
-                    st.error(f"❌ Failed to save target career details: {msg}")
+                st.error(f"❌ Failed to save target career details: {msg}")
 
     # =========================================================================
     # POST-SAVE CONFIRMATION & TRANSITION CONTAINER
@@ -423,9 +477,9 @@ def render_target_role_page() -> None:
 
         c_act1, c_act2, c_act3 = st.columns(3)
         with c_act1:
-            if st.button("Proceed to Detailed Skill Assessment ➔", key="btn_goto_detailed_assessment", type="primary", use_container_width=True):
+            if st.button("🎓 Take Final Assessment ➔", key="btn_goto_detailed_assessment", type="primary", use_container_width=True):
                 st.session_state["_target_role_saved_prompt"] = False
-                st.session_state["current_page"] = "Detailed Skill Assessment"
+                st.session_state["current_page"] = "Final Assessment"
                 st.rerun()
         with c_act2:
             if st.button("Go to Development Dashboard ➔", key="btn_goto_dash_from_tr", type="secondary", use_container_width=True):

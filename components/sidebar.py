@@ -216,9 +216,10 @@ def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> st
             }
             section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(4) label:hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="3"]):hover::after,
-            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Final"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Assessment"]):hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(4):hover::after {
-                content: "Skills & Goals" !important;
+                content: "Final Assessment" !important;
                 display: block !important;
                 position: absolute !important;
                 left: 72px !important;
@@ -238,9 +239,9 @@ def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> st
             }
             section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(5) label:hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="4"]):hover::after,
-            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Skills"]):hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(5):hover::after {
-                content: "Resume Builder" !important;
+                content: "Skills & Goals" !important;
                 display: block !important;
                 position: absolute !important;
                 left: 72px !important;
@@ -260,8 +261,30 @@ def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> st
             }
             section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(6) label:hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="5"]):hover::after,
-            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Career"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Resume"]):hover::after,
             section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(6):hover::after {
+                content: "Resume Builder" !important;
+                display: block !important;
+                position: absolute !important;
+                left: 72px !important;
+                top: 50% !important;
+                transform: translateY(-50%) !important;
+                background: #0F172A !important;
+                color: #FFFFFF !important;
+                padding: 0.45rem 0.85rem !important;
+                border-radius: 8px !important;
+                font-size: 0.82rem !important;
+                font-weight: 600 !important;
+                white-space: nowrap !important;
+                border: 1px solid rgba(0, 210, 255, 0.4) !important;
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7), 0 0 10px rgba(0, 210, 255, 0.25) !important;
+                pointer-events: none !important;
+                z-index: 999999 !important;
+            }
+            section[data-testid="stSidebar"] div[role="radiogroup"] > div:nth-of-type(7) label:hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value="6"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input[value*="Career"]):hover::after,
+            section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-of-type(7):hover::after {
                 content: "Career Development" !important;
                 display: block !important;
                 position: absolute !important;
@@ -367,6 +390,7 @@ def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> st
             NavItem("Dashboard"),
             NavItem("Employee Profile"),
             NavItem("Target Role Selection"),
+            NavItem("Final Assessment"),
             NavItem("Skills & Goals"),
             NavItem("Resume Builder"),
             NavItem("Career Development"),
@@ -379,8 +403,11 @@ def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> st
         elif not is_locked and current_page in ("Target Role", "Target Role Selection"):
             current_page = "Target Role Selection"
             st.session_state["current_page"] = "Target Role Selection"
+        elif not is_locked and current_page in ("Detailed Skill Assessment",):
+            current_page = "Final Assessment"
+            st.session_state["current_page"] = "Final Assessment"
 
-        if not is_locked and current_page not in pages and current_page not in ("Assessment Center", "Admin Console", "Target Role Selection", "Target Role", "Detailed Skill Assessment"):
+        if not is_locked and current_page not in pages and current_page not in ("Assessment Center", "Admin Console", "Target Role Selection", "Target Role", "Final Assessment", "Detailed Skill Assessment"):
             current_page = "Dashboard"
 
         display_to_page = {p: str(p) for p in pages}
@@ -388,6 +415,8 @@ def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> st
         display_to_page["Employee Profile"] = "Employee Profile"
         display_to_page["Target Role Selection"] = "Target Role Selection"
         display_to_page["Target Role"] = "Target Role Selection"
+        display_to_page["Final Assessment"] = "Final Assessment"
+        display_to_page["Detailed Skill Assessment"] = "Final Assessment"
         display_to_page["🎯 Target Role Selection"] = "Target Role Selection"
         display_to_page["👤 Profile"] = "Employee Profile"
         display_to_page["📊 Dashboard"] = "Dashboard"
@@ -451,17 +480,23 @@ def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> st
         if not is_collapsed:
             render_html("""<div style="font-size: 0.68rem; color: #64748B; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin: 0.65rem 0 0.4rem 0.35rem;">MAIN MENU</div>""")
 
-        # Synchronize widget state safely
+        # Synchronize widget state safely when current_page changes programmatically
         expected_display = current_page
+        for p in filtered_pages:
+            if _get_target_page(p) == current_page or p == current_page:
+                expected_display = p
+                break
         if expected_display not in filtered_pages and filtered_pages:
             expected_display = filtered_pages[0]
 
         last_synced = st.session_state.get("_sidebar_last_synced_page")
-        if current_page != last_synced or "sidebar_navigation_radio" not in st.session_state:
+        if current_page != last_synced and expected_display in filtered_pages:
             st.session_state["sidebar_navigation_radio"] = expected_display
             st.session_state["_sidebar_last_synced_page"] = current_page
-        elif st.session_state.get("sidebar_navigation_radio") not in filtered_pages and filtered_pages:
-            st.session_state["sidebar_navigation_radio"] = expected_display
+
+        nav_index = 0
+        if expected_display in filtered_pages:
+            nav_index = filtered_pages.index(expected_display)
 
         def _on_sidebar_nav_change() -> None:
             """Callback triggered whenever user selects a sidebar navigation item."""
@@ -482,24 +517,24 @@ def render_sidebar(cookie_controller: Any = None, is_locked: bool = False) -> st
                 return "Profile"
             return display_to_page.get(s, s)
 
+        radio_index = nav_index if "sidebar_navigation_radio" not in st.session_state else None
         selected_display = st.radio(
             "Navigation Menu",
             options=filtered_pages,
+            index=radio_index,
             label_visibility="collapsed",
             key="sidebar_navigation_radio",
             on_change=_on_sidebar_nav_change,
             format_func=_format_nav_label,
         )
 
-        # Fallback sync for headless testing environments
         target_page = _get_target_page(selected_display)
         if is_locked:
             st.session_state["current_page"] = "Assessment Center"
             st.session_state["_sidebar_last_synced_page"] = "Assessment Center"
-        elif target_page and current_page in pages and target_page != current_page:
+        elif target_page and current_page not in ("Assessment Center", "Admin Console"):
             st.session_state["current_page"] = target_page
             st.session_state["_sidebar_last_synced_page"] = target_page
-            st.rerun()
 
         # ---------------------------------------------------------------------
         # 4. User Account & Session Controls (Bottom Section)

@@ -290,10 +290,16 @@ def test_target_role_ui_apptest_flow():
     services.core.register("UI TR User", email, "Password123")
     user = services.core.login(email, "Password123")
     uid = user["id"]
+    with services.core.connect() as db:
+        db.execute(
+            "UPDATE users SET initial_assessment_completed=1, initial_assessment_required=0, assessment_status='completed' WHERE id=?",
+            (uid,),
+        )
 
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = uid
+    at.session_state["bypass_initial_assessment_gate"] = True
     at.session_state["employee"] = {"id": uid, "name": "UI TR User", "email": email}
     at.session_state["current_page"] = "Target Role Selection"
     at.run()
@@ -304,7 +310,7 @@ def test_target_role_ui_apptest_flow():
     assert "Target Role Selection" in html_content
     assert "Current Professional Baseline" in html_content
     assert "Section A: Target Career Details" in html_content
-    assert "Section B: Career Goals & Transition Motivation" in html_content
+    assert "Section B: Career Goals & Improvement Objectives" in html_content
     assert "Section C: Achievement Timeline & Required Skills" in html_content
 
     # Verify input widgets and submit button exist
@@ -322,10 +328,16 @@ def test_target_role_sidebar_navigation_click():
     services.core.register("SB TR User", email, "Password123")
     user = services.core.login(email, "Password123")
     uid = user["id"]
+    with services.core.connect() as db:
+        db.execute(
+            "UPDATE users SET initial_assessment_completed=1, initial_assessment_required=0, assessment_status='completed' WHERE id=?",
+            (uid,),
+        )
 
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = uid
+    at.session_state["bypass_initial_assessment_gate"] = True
     at.session_state["employee"] = {"id": uid, "name": "SB TR User", "email": email}
     at.session_state["current_page"] = "Dashboard"
     at.run()
@@ -350,5 +362,5 @@ def test_target_role_sidebar_navigation_click():
     assert "Target Role Selection" in html_content
     assert "Current Professional Baseline" in html_content
     assert "Section A: Target Career Details" in html_content
-    assert "Section B: Career Goals & Transition Motivation" in html_content
+    assert "Section B: Career Goals & Improvement Objectives" in html_content
     assert "Section C: Achievement Timeline & Required Skills" in html_content

@@ -42,13 +42,14 @@ def test_sidebar_expanded_structure():
     # 3. Search input
     assert at.sidebar.text_input(key="sidebar_search_input") is not None
 
-    # 4. Navigation radio with all 6 core routes
+    # 4. Navigation radio with all 7 core routes
     radio = at.sidebar.radio[0]
     assert radio.key == "sidebar_navigation_radio"
     options = list(radio.options)
-    assert len(options) == 6
+    assert len(options) == 7
     assert any("Dashboard" in opt for opt in options)
     assert any(opt in ("Profile", "Employee Profile") or "Profile" in opt for opt in options)
+    assert any("Final Assessment" in opt or "Assessment" in opt for opt in options)
     assert any("Target Role Selection" in opt for opt in options)
     assert any("Skills & Goals" in opt for opt in options)
     assert any("Resume Builder" in opt for opt in options)
@@ -101,7 +102,7 @@ def test_sidebar_search_filtering():
     at.sidebar.button(key="btn_clear_nav_search").click()
     at.run()
     assert not at.exception
-    assert len(at.sidebar.radio[0].options) == 6
+    assert len(at.sidebar.radio[0].options) == 7
 
 
 def test_sidebar_collapse_and_expand_toggle():
@@ -191,10 +192,11 @@ def test_no_horizontal_top_navbar_on_dashboard_and_exclusive_vertical_sidebar():
     radio = at.sidebar.radio[0]
     assert radio.key == "sidebar_navigation_radio"
     options = list(radio.options)
-    assert len(options) == 6
+    assert len(options) == 7
     assert any("Dashboard" in opt for opt in options)
     assert any(opt in ("Profile", "Employee Profile") or "Profile" in opt for opt in options)
     assert any("Target Role Selection" in opt for opt in options)
+    assert any("Final Assessment" in opt or "Assessment" in opt for opt in options)
     assert any("Skills & Goals" in opt for opt in options)
     assert any("Resume Builder" in opt for opt in options)
     assert any("Career Development" in opt for opt in options)

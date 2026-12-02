@@ -44,8 +44,18 @@ def render_career_development_page() -> None:
             career_target["target_timeline"] = saved_tr.get("target_career_level")
 
     # Dynamic Competency Evaluations & Gaps from SQLite
+    # Prefer Final Assessment results when available; fall back to Initial Assessment
+    has_final = services.core.has_completed_final_assessment(uid)
     db_evals = services.core.get_user_skill_evaluations(uid)
     db_gaps = {g["skill_name"].lower(): g for g in services.core.get_user_skill_gaps(uid)}
+
+    # Build source label for display
+    if has_final:
+        final_att = services.core.get_user_final_assessment(uid) or {}
+        final_target_role_name = final_att.get("target_skill", "") or saved_tr.get("target_role", "")
+        gap_source_label = f"Final Assessment — {final_target_role_name}" if final_target_role_name else "Final Assessment"
+    else:
+        gap_source_label = "Initial Assessment (Complete Final Assessment for role-specific gaps)"
 
     if db_evals:
         dynamic_comp = []
@@ -132,6 +142,22 @@ Target Department: <strong style="color: #FFFFFF;">{career_target.get('target_de
 
     # 2. Competency Benchmark & Gap Analysis Chart
     with st.container(border=True):
+        # Source label: tell user whether gaps are from Initial or Final assessment
+        source_color = "#A855F7" if has_final else "#F59E0B"
+        source_icon = "📊" if has_final else "⚠️"
+        render_html(f"""
+        <div style="background: rgba({('168,85,247' if has_final else '245,158,11')},0.08); border: 1px solid rgba({('168,85,247' if has_final else '245,158,11')},0.3); border-radius: 8px; padding: 0.65rem 1rem; margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="font-size: 0.85rem; color: {source_color}; font-weight: 600;">
+                {source_icon} Gap Analysis Source: <strong>{gap_source_label}</strong>
+            </div>
+            {"" if has_final else '<span style="font-size: 0.82rem; color: #94A3B8;">Take the Final Assessment to get role-specific competency gaps.</span>'}
+        </div>
+        """)
+        if not has_final:
+            if st.button("🎓 Take Final Assessment for Role-Specific Gaps ➔", key="btn_career_goto_final", type="secondary"):
+                st.session_state["current_page"] = "Final Assessment"
+                st.rerun()
+
         render_section_header(
             title="Competency Gap Analysis vs. Target Role Requirements",
             subtitle=f"Comparison of your current verified skill proficiency against the required threshold for {career_target.get('target_role', 'Target Role')}.",

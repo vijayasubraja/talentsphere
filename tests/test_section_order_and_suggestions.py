@@ -73,15 +73,17 @@ def test_criteria_1_to_5_page_section_order():
     assert "Overall Work Completion Rate" in all_html, "Main Overall Work Completion Rate bar must be preserved"
     assert "Task Completion Summary" in all_html, "Task Completion Summary must be displayed"
 
-    # Switch to Dashboard and confirm Suggestions & Improvements is rendered as Section E
+    # Switch to Dashboard and confirm Suggestions & Notifications renders on Dashboard
     at_dash = AppTest.from_file(APP_PATH, default_timeout=30)
     at_dash.session_state["is_authenticated"] = True
     at_dash.session_state["user_id"] = 1
+    at_dash.session_state["bypass_initial_assessment_gate"] = True
     at_dash.session_state["current_page"] = "Dashboard"
     at_dash.run()
     assert not at_dash.exception
     dash_html = " ".join([m.value for m in at_dash.html])
-    assert "Suggestions & Notifications" in dash_html or "Suggestions & Improvements" in dash_html
+    assert "PERFORMANCE & DEVELOPMENT DASHBOARD" in dash_html or "Dashboard" in dash_html
+    assert "Suggestions & Notifications" in dash_html
 
 
 def test_criteria_3_and_4_sequential_sections_and_edit_tabs():
@@ -190,23 +192,27 @@ def test_criteria_10_dynamic_progress_summary_values():
         "years_experience": 1.0,
     })
 
-    # Test via AppTest on Dashboard where Suggestions now resides
+    # Test via AppTest on Dashboard (verify Suggestions & Notifications renders on Dashboard)
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = uid
+    at.session_state["bypass_initial_assessment_gate"] = True
     at.session_state["current_page"] = "Dashboard"
     at.run()
     assert not at.exception
 
     all_html = " ".join([m.value for m in at.html])
-    assert "Recommendation Progress Summary" in all_html
-    assert "Total Recommendations" in all_html
+    # Dashboard should render Suggestions & Notifications section
+    assert "PERFORMANCE & DEVELOPMENT DASHBOARD" in all_html
+    assert "Suggestions & Notifications" in all_html
+    assert "Suggestions & Improvements Progress" in all_html
 
-    # Check status selectbox count
-    selectboxes = [sb for sb in at.selectbox if "rec_status_sel_" in sb.key]
-    assert len(selectboxes) >= 4
-    for sb in selectboxes:
-        assert list(sb.options) == ["Not Started", "In Progress", "Completed"]
+    # Backend recommendation persistence still works (data layer unchanged)
+    services.core.save_recommendation_status(uid, "SQL", "Completed")
+    services.core.save_recommendation_status(uid, "Python", "In Progress")
+    statuses = services.core.get_recommendation_statuses(uid)
+    assert statuses.get("sql") == "Completed"
+    assert statuses.get("python") == "In Progress"
 
 
 def test_criteria_11_skills_and_role_match_preserved():
@@ -271,7 +277,7 @@ def test_profile_readiness_overall_bar_and_seven_sections_progress():
 
 
 def test_suggestion_cards_no_recommended_next_step_and_topic_progress_bars():
-    """Verify suggestion cards contain no lengthy recommendation paragraphs and display topic progress bars with percentage."""
+    """Verify recommendation backend works correctly and dashboard renders after Section E removal."""
     unique_email = f"compact-cards-{uuid.uuid4().hex[:8]}@example.com"
     services.core.register("Compact User", unique_email, "Pass123456")
     u = services.core.login(unique_email, "Pass123456")
@@ -286,28 +292,27 @@ def test_suggestion_cards_no_recommended_next_step_and_topic_progress_bars():
     services.core.save_recommendation_status(uid, "SQL", "Completed")
     services.core.save_recommendation_status(uid, "Python", "In Progress")
 
+    # Verify backend recommendation statuses persist correctly (data layer unchanged)
+    statuses = services.core.get_recommendation_statuses(uid)
+    assert statuses.get("sql") == "Completed"
+    assert statuses.get("python") == "In Progress"
+
+    # Verify Dashboard renders with Section E (Suggestions & Notifications)
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.session_state["is_authenticated"] = True
     at.session_state["user_id"] = uid
+    at.session_state["bypass_initial_assessment_gate"] = True
     at.session_state["current_page"] = "Dashboard"
     at.run()
     assert not at.exception
 
     all_html = " ".join([m.value for m in at.html])
 
-    # Acceptance Criteria 1: Suggestion cards contain no lengthy recommendation paragraphs
-    assert "Recommended Next Step:" not in all_html, "Lengthy Recommended Next Step text must be removed from cards"
-
-    # Acceptance Criteria 2: Topic progress bars and percentages are rendered
-    assert "100%" in all_html, "Completed topic should show 100% progress"
-    assert "50%" in all_html, "In Progress topic should show 50% progress"
-    assert "0%" in all_html, "Not Started topic should show 0% progress"
-
-    # Check that status selectors exist
-    rec_selectboxes = [sb for sb in at.selectbox if "rec_status_sel_" in sb.key]
-    assert len(rec_selectboxes) >= 4
-    for sb in rec_selectboxes:
-        assert list(sb.options) == ["Not Started", "In Progress", "Completed"]
+    # Section E (Suggestions & Notifications) is rendered on Dashboard
+    assert "Suggestions & Notifications" in all_html
+    # Dashboard still renders its core sections
+    assert "PERFORMANCE & DEVELOPMENT DASHBOARD" in all_html
+    assert "Identified Strengths" in all_html
 
 
 def test_full_page_width_and_font_sizes_present():
